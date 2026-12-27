@@ -1211,6 +1211,10 @@
       font-family: var(--font-sans);
     }
 
+    .map-grayscale .leaflet-tile-pane {
+      filter: grayscale(100%) contrast(1.05);
+    }
+
     .poi-marker-pin {
       width: 26px;
       height: 26px;
@@ -1575,10 +1579,11 @@
               <div class="pane-toolbar-group">
                 <span style="font-weight:600;">Map</span>
                 <select id="act-map-layer" class="form-select" style="width:auto; padding:3px 7px; font-size:12px;">
-                  <option value="topo">OpenTopoMap</option>
-                  <option value="osm">OpenStreetMap</option>
+                  <option value="topo">Esri World Topo</option>
+                  <option value="voyager">Carto Voyager</option>
                   <option value="sat">Satellite Imagery</option>
                   <option value="light">Carto Light</option>
+                  <option value="dark">Carto Dark</option>
                 </select>
                 <select id="act-map-color" class="form-select" style="width:auto; padding:3px 7px; font-size:12px;">
                   <option value="category">Color: Activity Type</option>
@@ -1589,6 +1594,7 @@
                 </select>
               </div>
               <div class="pane-toolbar-group">
+                <button class="btn btn-sm" id="btn-act-map-gray" title="Display map tiles in grayscale while keeping tracks in color">Grayscale</button>
                 <button class="btn btn-sm" id="btn-act-map-fit">Fit Track</button>
               </div>
             </div>
@@ -1639,11 +1645,13 @@
           <div class="explorer-overlay">
             <span style="font-weight:600; font-size:12.5px;" id="explorer-count-label">0 tracks</span>
             <select id="explorer-basemap" class="form-select" style="width:auto; padding:4px 8px; font-size:12px;">
-              <option value="topo">OpenTopoMap</option>
-              <option value="osm">OpenStreetMap</option>
-              <option value="sat">Satellite</option>
+              <option value="topo">Esri World Topo</option>
+              <option value="voyager">Carto Voyager</option>
+              <option value="sat">Satellite Imagery</option>
               <option value="light">Carto Light</option>
+              <option value="dark">Carto Dark</option>
             </select>
+            <button class="btn btn-sm" id="btn-exp-map-gray" title="Display map tiles in grayscale while keeping tracks in color">Grayscale</button>
             <button class="btn btn-sm active-toggle" id="btn-exp-toggle-tracks">Tracks</button>
             <button class="btn btn-sm active-toggle" id="btn-exp-toggle-points">Points</button>
             <button class="btn btn-sm active-toggle" id="btn-exp-toggle-segments">Segments</button>
@@ -3243,21 +3251,28 @@
 
       createTileLayer(kind) {
         const layers = {
-          topo: ['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-            maxZoom: 17,
-            attribution: '&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'
+          topo: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 18,
+            attribution: 'Tiles &copy; Esri &mdash; Esri, Garmin, USGS, NGA, NPS'
           }],
-          osm: ['https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          voyager: ['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
             maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors'
+            subdomains: 'abcd',
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
           }],
           sat: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
             maxZoom: 18,
-            attribution: '&copy; Esri World Imagery'
+            attribution: 'Tiles &copy; Esri World Imagery'
           }],
           light: ['https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
             maxZoom: 19,
-            attribution: '&copy; OpenStreetMap, &copy; CARTO'
+            subdomains: 'abcd',
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+          }],
+          dark: ['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19,
+            subdomains: 'abcd',
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
           }]
         };
         const [url, opts] = layers[kind] || layers.topo;
@@ -3351,6 +3366,7 @@
         chartXMode: 'dist',
         mapColorMode: 'category',
         mapBaseLayer: 'topo',
+        mapGrayscale: false,
         highlightPointId: null,
         highlightSegmentId: null,
         addPointMode: false,
@@ -3394,6 +3410,38 @@
       loadTheme() {
         const saved = localStorage.getItem('ta_theme');
         if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        this.state.mapGrayscale = localStorage.getItem('ta_map_gray') === '1';
+        this.applyMapGrayscale();
+      },
+
+      applyMapGrayscale() {
+        document.body.classList.toggle('map-grayscale', this.state.mapGrayscale);
+        ['btn-act-map-gray', 'btn-exp-map-gray'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('active-toggle', this.state.mapGrayscale);
+        });
+      },
+
+      toggleMapGrayscale() {
+        this.state.mapGrayscale = !this.state.mapGrayscale;
+        localStorage.setItem('ta_map_gray', this.state.mapGrayscale ? '1' : '0');
+        this.applyMapGrayscale();
+      },
+
+      setMapBaseLayer(kind) {
+        this.state.mapBaseLayer = kind;
+        const selAct = document.getElementById('act-map-layer');
+        const selExp = document.getElementById('explorer-basemap');
+        if (selAct) selAct.value = kind;
+        if (selExp) selExp.value = kind;
+        if (this.maps.activity && this.maps.activityTile) {
+          this.maps.activity.removeLayer(this.maps.activityTile);
+          this.maps.activityTile = MapHelper.createTileLayer(kind).addTo(this.maps.activity);
+        }
+        if (this.maps.explorer && this.maps.explorerTile) {
+          this.maps.explorer.removeLayer(this.maps.explorerTile);
+          this.maps.explorerTile = MapHelper.createTileLayer(kind).addTo(this.maps.explorer);
+        }
       },
 
       toggleTheme() {
@@ -4814,11 +4862,7 @@
         };
 
         document.getElementById('act-map-layer').onchange = (e) => {
-          this.state.mapBaseLayer = e.target.value;
-          if (this.maps.activity && this.maps.activityTile) {
-            this.maps.activity.removeLayer(this.maps.activityTile);
-            this.maps.activityTile = MapHelper.createTileLayer(this.state.mapBaseLayer).addTo(this.maps.activity);
-          }
+          this.setMapBaseLayer(e.target.value);
         };
 
         document.getElementById('act-map-color').onchange = (e) => {
@@ -4826,6 +4870,8 @@
           const act = this.getSelectedActivity();
           if (act) this.renderActivityMap(act);
         };
+
+        document.getElementById('btn-act-map-gray').onclick = () => this.toggleMapGrayscale();
 
         document.getElementById('btn-act-map-fit').onclick = () => {
           const act = this.getSelectedActivity();
@@ -5061,12 +5107,9 @@
 
         // Map Explorer controls
         document.getElementById('explorer-basemap').onchange = (e) => {
-          this.state.mapBaseLayer = e.target.value;
-          if (this.maps.explorer && this.maps.explorerTile) {
-            this.maps.explorer.removeLayer(this.maps.explorerTile);
-            this.maps.explorerTile = MapHelper.createTileLayer(this.state.mapBaseLayer).addTo(this.maps.explorer);
-          }
+          this.setMapBaseLayer(e.target.value);
         };
+        document.getElementById('btn-exp-map-gray').onclick = () => this.toggleMapGrayscale();
         ['tracks', 'points', 'segments'].forEach(k => {
           document.getElementById('btn-exp-toggle-' + k).onclick = (e) => {
             this.state.explorerLayers[k] = !this.state.explorerLayers[k];
