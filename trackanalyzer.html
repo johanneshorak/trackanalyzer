@@ -696,23 +696,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
       --danger: #c43c2b;
       --danger-soft: rgba(196, 60, 43, 0.1);
 
-      /* Activity category colors */
-      --cat-run: #d94f30;
-      --cat-run-bg: rgba(217, 79, 48, 0.11);
-      --cat-trailrun: #c67a10;
-      --cat-trailrun-bg: rgba(198, 122, 16, 0.12);
-      --cat-hike: #277849;
-      --cat-hike-bg: rgba(39, 120, 73, 0.11);
-      --cat-mountaineering: #1e5da6;
-      --cat-mountaineering-bg: rgba(30, 93, 166, 0.11);
-      --cat-mountainbiking: #8c3b72;
-      --cat-mountainbiking-bg: rgba(140, 59, 114, 0.12);
-      --cat-cycling: #0f7682;
-      --cat-cycling-bg: rgba(15, 118, 130, 0.12);
-      --cat-skiing: #2b8cbe;
-      --cat-skiing-bg: rgba(43, 140, 190, 0.13);
-      --cat-other: #626d75;
-      --cat-other-bg: rgba(98, 109, 117, 0.12);
+      /* Activity category colors (high-contrast vivid palette) */
+      --cat-run: #e63946;
+      --cat-run-bg: rgba(230, 57, 70, 0.13);
+      --cat-trailrun: #ff6d00;
+      --cat-trailrun-bg: rgba(255, 109, 0, 0.13);
+      --cat-hike: #00a86b;
+      --cat-hike-bg: rgba(0, 168, 107, 0.13);
+      --cat-mountaineering: #2563eb;
+      --cat-mountaineering-bg: rgba(37, 99, 235, 0.13);
+      --cat-mountainbiking: #d91680;
+      --cat-mountainbiking-bg: rgba(217, 22, 128, 0.13);
+      --cat-cycling: #d99b00;
+      --cat-cycling-bg: rgba(217, 155, 0, 0.15);
+      --cat-skiing: #00a6d6;
+      --cat-skiing-bg: rgba(0, 166, 214, 0.14);
+      --cat-other: #64748b;
+      --cat-other-bg: rgba(100, 116, 139, 0.13);
 
       --shadow-xs: 0 1px 2px rgba(23, 32, 38, 0.05);
       --shadow-sm: 0 2px 6px rgba(23, 32, 38, 0.06);
@@ -744,22 +744,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
       --danger: #e25d4c;
       --danger-soft: rgba(226, 93, 76, 0.15);
 
-      --cat-run: #f06d4f;
-      --cat-run-bg: rgba(240, 109, 79, 0.16);
-      --cat-trailrun: #e59b2d;
-      --cat-trailrun-bg: rgba(229, 155, 45, 0.16);
-      --cat-hike: #43a96f;
-      --cat-hike-bg: rgba(67, 169, 111, 0.16);
-      --cat-mountaineering: #4a92e0;
-      --cat-mountaineering-bg: rgba(74, 146, 224, 0.16);
-      --cat-mountainbiking: #cf6fb0;
-      --cat-mountainbiking-bg: rgba(207, 111, 176, 0.18);
-      --cat-cycling: #2cb5c4;
-      --cat-cycling-bg: rgba(44, 181, 196, 0.18);
-      --cat-skiing: #56b4e9;
-      --cat-skiing-bg: rgba(86, 180, 233, 0.18);
-      --cat-other: #8e9ba4;
-      --cat-other-bg: rgba(142, 155, 164, 0.16);
+      --cat-run: #ff5964;
+      --cat-run-bg: rgba(255, 89, 100, 0.18);
+      --cat-trailrun: #ff8c24;
+      --cat-trailrun-bg: rgba(255, 140, 36, 0.18);
+      --cat-hike: #1ed78d;
+      --cat-hike-bg: rgba(30, 215, 141, 0.18);
+      --cat-mountaineering: #4f8bff;
+      --cat-mountaineering-bg: rgba(79, 139, 255, 0.18);
+      --cat-mountainbiking: #ff4da6;
+      --cat-mountainbiking-bg: rgba(255, 77, 166, 0.19);
+      --cat-cycling: #f5c211;
+      --cat-cycling-bg: rgba(245, 194, 17, 0.18);
+      --cat-skiing: #22d3ee;
+      --cat-skiing-bg: rgba(34, 211, 238, 0.18);
+      --cat-other: #94a3b8;
+      --cat-other-bg: rgba(148, 163, 184, 0.16);
 
       --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
       --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -2674,14 +2674,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
        1. UTILITIES & FORMATTING
        ========================================================================= */
     const CATEGORY_META = {
-      run: { label: 'Run', color: '#d94f30' },
-      trailrun: { label: 'Trailrun', color: '#c67a10' },
-      hike: { label: 'Hike', color: '#277849' },
-      mountaineering: { label: 'Mountaineering', color: '#1e5da6' },
-      mountainbiking: { label: 'Mountainbiking', color: '#8c3b72' },
-      cycling: { label: 'Cycling', color: '#0f7682' },
-      skiing: { label: 'Skiing', color: '#2b8cbe' },
-      other: { label: 'Other', color: '#626d75' }
+      run: { label: 'Run', color: '#e63946' },
+      trailrun: { label: 'Trailrun', color: '#ff6d00' },
+      hike: { label: 'Hike', color: '#00a86b' },
+      mountaineering: { label: 'Mountaineering', color: '#2563eb' },
+      mountainbiking: { label: 'Mountainbiking', color: '#d91680' },
+      cycling: { label: 'Cycling', color: '#d99b00' },
+      skiing: { label: 'Skiing', color: '#00a6d6' },
+      other: { label: 'Other', color: '#64748b' }
     };
 
     const Utils = {
@@ -4377,7 +4377,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         return { padL, padR, plotW, xMin, xMax, fullXMin, fullXMax, xArr };
       },
 
-      drawSegmentTrendChart(canvas, efforts) {
+      drawSegmentTrendChart(canvas, efforts, hoverEffort = null) {
         const { ctx, w, h } = this.setupCanvas(canvas);
         const tc = this.getThemeColors();
         ctx.clearRect(0, 0, w, h);
@@ -4386,8 +4386,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
           ctx.font = '12.5px Inter, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('Need at least 2 efforts to plot progression over time', w / 2, h / 2);
-          return;
+          return [];
         }
+        // Rank map (efforts array is already sorted fastest-first)
+        const rankMap = new Map();
+        efforts.forEach((e, idx) => rankMap.set(e, idx + 1));
+        const prDur = efforts[0].duration;
+
         const sorted = [...efforts].sort((a, b) => a.date - b.date);
         const minT = sorted[0].date;
         const maxT = Math.max(minT + 86400000, sorted[sorted.length - 1].date);
@@ -4424,11 +4429,29 @@ svg.leaflet-image-layer.leaflet-interactive path {
         ctx.stroke();
 
         // Points colored by activity category
+        const hitPoints = [];
         sorted.forEach(e => {
           const x = xPx(e.date), y = yPx(e.duration);
-          ctx.fillStyle = (CATEGORY_META[e.activity.type] || CATEGORY_META.other).color;
-          ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = tc.surface; ctx.lineWidth = 1.5; ctx.stroke();
+          const isHover = hoverEffort === e;
+          const color = (CATEGORY_META[e.activity.type] || CATEGORY_META.other).color;
+          if (isHover) {
+            ctx.strokeStyle = tc.muted;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH);
+            ctx.moveTo(padL, y); ctx.lineTo(w - padR, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = color;
+            ctx.globalAlpha = 0.22;
+            ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(x, y, isHover ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = tc.surface; ctx.lineWidth = isHover ? 2 : 1.5; ctx.stroke();
+          hitPoints.push({ x, y, effort: e, rank: rankMap.get(e) || 1, prDur });
         });
 
         // Date labels
@@ -4437,6 +4460,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         ctx.fillText(Utils.formatLocalDate(minT), padL, h - 6);
         ctx.textAlign = 'right';
         ctx.fillText(Utils.formatLocalDate(maxT), w - padR, h - 6);
+
+        return hitPoints;
       },
 
       drawYearCumulativeChart(canvas, yearSeries, metricMeta, opts = {}) {
@@ -5042,6 +5067,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         yearsYtd: false,
         yearsCumMeta: null,
         yearsLastData: null,
+        pointsFilterTypes: new Set(['all']),
+        segmentsFilterTypes: new Set(['all']),
         libraryScrollY: 0,
         deletedFiles: [],
         pendingEdits: {},
@@ -6392,7 +6419,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             this.maps.explorerRenderedTracks.push({ act, latlngs });
             if (showTracks && !showHeatmap) {
               const color = (CATEGORY_META[act.type] || CATEGORY_META.other).color;
-              const poly = L.polyline(latlngs, { color, weight: 3, opacity: 0.72 }).addTo(this.maps.explorerTrackLayer);
+              const poly = L.polyline(latlngs, { color, weight: 3.4, opacity: 0.85 }).addTo(this.maps.explorerTrackLayer);
               poly.on('click', (e) => {
                 if (this.state.explorerDropPointMode) return;
                 L.DomEvent.stopPropagation(e);
@@ -6454,6 +6481,35 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
       },
 
+      getFilteredActivitiesFor(typeSet) {
+        if (!typeSet || typeSet.has('all')) return this.state.activities;
+        return this.state.activities.filter(a => typeSet.has(a.type));
+      },
+
+      renderCategoryFilterChipsHtml(id, activeSet, countsMap, totalCount) {
+        const order = ['run', 'trailrun', 'hike', 'mountaineering', 'mountainbiking', 'cycling', 'skiing', 'other'];
+        const chips = [
+          `<button class="type-chip ${activeSet.has('all') ? 'active' : ''}" data-cftype="all">All (${totalCount})</button>`
+        ];
+        for (const k of order) {
+          const cnt = countsMap[k] || 0;
+          if (cnt === 0 && !activeSet.has(k)) continue;
+          const meta = CATEGORY_META[k] || CATEGORY_META.other;
+          chips.push(`<button class="type-chip ${activeSet.has(k) ? 'active' : ''}" data-cftype="${k}"><span class="cat-dot" style="background:${meta.color}"></span>${meta.label} (${cnt})</button>`);
+        }
+        return `<div class="type-chips" id="${id}" style="margin-bottom:12px;">${chips.join('')}</div>`;
+      },
+
+      toggleCategoryFilterSet(set, typeKey) {
+        if (typeKey === 'all') {
+          set.clear(); set.add('all');
+        } else {
+          set.delete('all');
+          if (set.has(typeKey)) set.delete(typeKey); else set.add(typeKey);
+          if (set.size === 0) set.add('all');
+        }
+      },
+
       /* -------------------- VIEW 4: GEOGRAPHIC POINTS -------------------- */
       renderPointsView() {
         const listEl = document.getElementById('points-master-list');
@@ -6475,8 +6531,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.state.selectedPointId = this.state.points[0].id;
         }
 
+        const scopedActs = this.getFilteredActivitiesFor(this.state.pointsFilterTypes);
         listEl.innerHTML = this.state.points.map(p => {
-          const visits = Analytics.matchPointAcrossLibrary(p, this.state.activities).length;
+          const visits = Analytics.matchPointAcrossLibrary(p, scopedActs).length;
           return `
             <div class="master-item ${p.id === this.state.selectedPointId ? 'active' : ''}" data-poi-id="${p.id}">
               <div class="master-item-top">
@@ -6499,7 +6556,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const pane = document.getElementById('point-detail-pane');
         if (!poi) return;
 
-        const matches = Analytics.matchPointAcrossLibrary(poi, this.state.activities);
+        const allMatches = Analytics.matchPointAcrossLibrary(poi, this.state.activities);
+        const allByCat = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0, other: 0 };
+        allMatches.forEach(m => { allByCat[m.activity.type] = (allByCat[m.activity.type] || 0) + 1; });
+
+        const fSet = this.state.pointsFilterTypes;
+        const matches = fSet.has('all') ? allMatches : allMatches.filter(m => fSet.has(m.activity.type));
         const byCat = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0, other: 0 };
         matches.forEach(m => { byCat[m.activity.type] = (byCat[m.activity.type] || 0) + 1; });
         const totalPasses = matches.reduce((s, m) => s + m.passes, 0);
@@ -6522,6 +6584,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
               </div>
             </div>
 
+            ${this.renderCategoryFilterChipsHtml('points-cat-chips', fSet, allByCat, allMatches.length)}
+
             <div class="mini-map-box" id="point-mini-map"></div>
 
             <div class="stats-grid-compact">
@@ -6534,7 +6598,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </div>
 
             <div class="panel-header" style="margin-top:8px;">
-              <div class="panel-title">Matching Activities <span class="mono" style="color:var(--text-muted);">(${matches.length})</span></div>
+              <div class="panel-title">Matching Activities <span class="mono" style="color:var(--text-muted);">(${matches.length}${matches.length !== allMatches.length ? ' of ' + allMatches.length : ''})</span></div>
               <span style="font-size:12px; color:var(--text-muted);">Click any activity to open its full analysis</span>
             </div>
             <div class="table-wrap" style="border:1px solid var(--border-hairline); border-radius:var(--radius-sm);">
@@ -6559,12 +6623,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
                       <td class="num mono">${m.passes}</td>
                       <td class="num mono">${m.closestDist} m</td>
                     </tr>
-                  `).join('') : '<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">No activities pass within ' + poi.radius + 'm of this point. Try increasing the radius.</td></tr>'}
+                  `).join('') : '<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">No matching activities for the current category filter / radius.</td></tr>'}
                 </tbody>
               </table>
             </div>
           </div>
         `;
+
+        // Category filter chips handler
+        const catChips = document.getElementById('points-cat-chips');
+        if (catChips) {
+          catChips.onclick = (e) => {
+            const btn = e.target.closest('.type-chip[data-cftype]');
+            if (!btn) return;
+            this.toggleCategoryFilterSet(this.state.pointsFilterTypes, btn.dataset.cftype);
+            this.renderPointsView();
+          };
+        }
 
         // Mini-map
         if (MapHelper.available()) {
@@ -6579,9 +6654,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
               const pts = [];
               const step = Math.max(1, Math.floor(t.lat.length / 180));
               for (let i = 0; i < t.lat.length; i += step) pts.push([t.lat[i], t.lon[i]]);
-              L.polyline(pts, { color: (CATEGORY_META[match.activity.type] || CATEGORY_META.other).color, weight: 2.5, opacity: 0.65 }).addTo(m);
+              L.polyline(pts, { color: (CATEGORY_META[match.activity.type] || CATEGORY_META.other).color, weight: 3, opacity: 0.78 }).addTo(m);
             }
-            L.circle([poi.lat, poi.lon], { radius: poi.radius, color: '#d94f30', weight: 2, fillOpacity: 0.18 }).addTo(m);
+            L.circle([poi.lat, poi.lon], { radius: poi.radius, color: '#e63946', weight: 2, fillOpacity: 0.18 }).addTo(m);
             L.marker([poi.lat, poi.lon], { icon: MapHelper.poiIcon(poi.icon) }).addTo(m);
             this.maps.pointMini = m;
           });
@@ -6633,8 +6708,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.state.selectedSegmentId = this.state.segments[0].id;
         }
 
+        const scopedActs = this.getFilteredActivitiesFor(this.state.segmentsFilterTypes);
         listEl.innerHTML = this.state.segments.map(seg => {
-          const effs = Analytics.matchSegmentAcrossLibrary(seg, this.state.activities);
+          const effs = Analytics.matchSegmentAcrossLibrary(seg, scopedActs);
           return `
             <div class="master-item ${seg.id === this.state.selectedSegmentId ? 'active' : ''}" data-seg-id="${seg.id}">
               <div class="master-item-top">
@@ -6658,7 +6734,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const pane = document.getElementById('segment-detail-pane');
         if (!seg) return;
 
-        const efforts = Analytics.matchSegmentAcrossLibrary(seg, this.state.activities);
+        const allEfforts = Analytics.matchSegmentAcrossLibrary(seg, this.state.activities);
+        const allByCat = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0, other: 0 };
+        allEfforts.forEach(e => { allByCat[e.activity.type] = (allByCat[e.activity.type] || 0) + 1; });
+
+        const fSet = this.state.segmentsFilterTypes;
+        const efforts = fSet.has('all') ? allEfforts : allEfforts.filter(e => fSet.has(e.activity.type));
         const pr = efforts[0] || null;
         const avgDur = efforts.length ? efforts.reduce((s, e) => s + e.duration, 0) / efforts.length : null;
         const bestVam = efforts.reduce((m, e) => (e.vam && e.vam > m ? e.vam : m), 0);
@@ -6685,6 +6766,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
               </div>
             </div>
 
+            ${this.renderCategoryFilterChipsHtml('segments-cat-chips', fSet, allByCat, allEfforts.length)}
+
             <div class="mini-map-box" id="segment-mini-map"></div>
 
             <div class="stats-grid-compact">
@@ -6697,12 +6780,18 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </div>
 
             <div style="margin:12px 0 16px; border:1px solid var(--border-hairline); border-radius:var(--radius-sm); padding:10px 12px;">
-              <div style="font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">Effort Time Progression (faster is higher)</div>
-              <div style="height:140px;"><canvas id="seg-trend-canvas" style="width:100%; height:100%; display:block;"></canvas></div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:12px; font-weight:600; color:var(--text-secondary);">Effort Time Progression (faster is higher)</span>
+                <span style="font-size:11px; color:var(--text-muted);">Hover points for details · Click to open activity</span>
+              </div>
+              <div style="height:150px; position:relative;">
+                <canvas id="seg-trend-canvas" style="width:100%; height:100%; display:block; cursor:crosshair;"></canvas>
+                <div class="chart-tooltip" id="seg-trend-tooltip"></div>
+              </div>
             </div>
 
             <div class="panel-header">
-              <div class="panel-title">Efforts Leaderboard <span class="mono" style="color:var(--text-muted);">(${efforts.length})</span></div>
+              <div class="panel-title">Efforts Leaderboard <span class="mono" style="color:var(--text-muted);">(${efforts.length}${efforts.length !== allEfforts.length ? ' of ' + allEfforts.length : ''})</span></div>
               <span style="font-size:12px; color:var(--text-muted);">Click any effort to open the activity</span>
             </div>
             <div class="table-wrap" style="border:1px solid var(--border-hairline); border-radius:var(--radius-sm);">
@@ -6734,17 +6823,86 @@ svg.leaflet-image-layer.leaflet-interactive path {
                       <td class="num mono">${e.vam ? e.vam + ' m/h' : '—'}</td>
                       <td class="num mono">${e.avgHr ? e.avgHr + ' bpm' : '—'}</td>
                     </tr>`;
-                  }).join('') : '<tr><td colspan="10" style="text-align:center; padding:22px; color:var(--text-muted);">No efforts matched within tolerance. Try increasing the tolerance slider.</td></tr>'}
+                  }).join('') : '<tr><td colspan="10" style="text-align:center; padding:22px; color:var(--text-muted);">No efforts matched for the current category filter / tolerance.</td></tr>'}
                 </tbody>
               </table>
             </div>
           </div>
         `;
 
-        // Trend chart
+        // Category filter chips handler
+        const segCatChips = document.getElementById('segments-cat-chips');
+        if (segCatChips) {
+          segCatChips.onclick = (e) => {
+            const btn = e.target.closest('.type-chip[data-cftype]');
+            if (!btn) return;
+            this.toggleCategoryFilterSet(this.state.segmentsFilterTypes, btn.dataset.cftype);
+            this.renderSegmentsView();
+          };
+        }
+
+        // Trend chart + interactive mouse hover tooltip & click-to-open
         requestAnimationFrame(() => {
           const c = document.getElementById('seg-trend-canvas');
-          if (c) ChartEngine.drawSegmentTrendChart(c, efforts);
+          const tip = document.getElementById('seg-trend-tooltip');
+          if (!c) return;
+          let hitPts = ChartEngine.drawSegmentTrendChart(c, efforts) || [];
+          let hoveredHit = null;
+
+          const findNearest = (clientX, clientY) => {
+            const rect = c.getBoundingClientRect();
+            const mx = clientX - rect.left;
+            const my = clientY - rect.top;
+            let best = null, bestD = 24;
+            for (const hp of hitPts) {
+              const d = Math.hypot(hp.x - mx, hp.y - my);
+              if (d < bestD) { bestD = d; best = hp; }
+            }
+            return { best, rect, mx, my };
+          };
+
+          c.onmousemove = (ev) => {
+            const { best, rect, mx, my } = findNearest(ev.clientX, ev.clientY);
+            if (best !== hoveredHit) {
+              hoveredHit = best;
+              hitPts = ChartEngine.drawSegmentTrendChart(c, efforts, best ? best.effort : null) || [];
+            }
+            if (!best) {
+              tip.style.display = 'none';
+              c.style.cursor = 'crosshair';
+              return;
+            }
+            c.style.cursor = 'pointer';
+            const e = best.effort;
+            const catLabel = (CATEGORY_META[e.activity.type] || CATEGORY_META.other).label;
+            const delta = e.duration - best.prDur;
+            const rankStr = best.rank === 1 ? '🏆 #1 (PR)' : `#${best.rank} (+${Utils.formatDuration(delta)})`;
+            tip.innerHTML = [
+              `<strong>${Utils.escapeHtml(e.activity.title)}</strong>`,
+              `${Utils.formatLocalDate(e.date)} · ${catLabel} · ${rankStr}`,
+              `Time: ${Utils.formatDuration(e.duration)} · Pace: ${Utils.formatPace(e.pace)} (${Utils.formatSpeed(e.speed)})`,
+              [e.vam ? `VAM: ${e.vam} m/h` : null, e.avgHr ? `HR: ${e.avgHr} bpm` : null].filter(Boolean).join(' · ') || null
+            ].filter(Boolean).join('<br/>');
+            tip.style.display = 'block';
+            const tx = Math.min(rect.width - tip.offsetWidth - 8, Math.max(8, mx + 12));
+            const ty = Math.max(6, my - tip.offsetHeight - 8);
+            tip.style.left = tx + 'px';
+            tip.style.top = (ty < 6 ? Math.min(rect.height - tip.offsetHeight - 6, my + 12) : ty) + 'px';
+          };
+
+          c.onmouseleave = () => {
+            tip.style.display = 'none';
+            if (hoveredHit) {
+              hoveredHit = null;
+              hitPts = ChartEngine.drawSegmentTrendChart(c, efforts, null) || [];
+            }
+          };
+
+          c.onclick = () => {
+            if (hoveredHit) {
+              this.openActivity(hoveredHit.effort.activity.id, { segmentId: seg.id });
+            }
+          };
         });
 
         // Mini-map
@@ -8578,9 +8736,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (this.state.activeView === 'activity' && this.state.activityViewMode !== 'map') this.renderActivityChart();
           if (this.state.activeView === 'years') this.renderYearsView();
           if (this.state.activeView === 'segments') {
-            const seg = this.state.segments.find(s => s.id === this.state.selectedSegmentId);
-            const c = document.getElementById('seg-trend-canvas');
-            if (seg && c) ChartEngine.drawSegmentTrendChart(c, Analytics.matchSegmentAcrossLibrary(seg, this.state.activities));
+            this.renderSegmentDetail();
           }
         });
       }
