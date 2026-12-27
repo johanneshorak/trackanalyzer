@@ -5333,7 +5333,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         for await (const [name, handle] of dirHandle.entries()) {
           const rel = prefix ? `${prefix}/${name}` : name;
           if (handle.kind === 'file') {
-            if (/\.(fit|gpx)(\.gz)?$/i.test(name) || /^trackanalyzer\.state\.json$/i.test(name)) {
+            if (/\.(fit|gpx)(\.gz)?$/i.test(name) || /^trackanalyzer\.state(\s*\(\d+\))?\.json$/i.test(name)) {
               try {
                 const file = await handle.getFile();
                 entries.push({ file, relativePath: rel });
@@ -5398,22 +5398,27 @@ svg.leaflet-image-layer.leaflet-interactive path {
       async handleFileList(fileEntries) {
         // fileEntries: array of { file, relativePath }
         // Auto-load portable sidecar file (trackanalyzer.state.json) if present in the folder!
-        const stateEntry = fileEntries.find(e => /^trackanalyzer\.state\.json$/i.test(e.file.name));
+        const stateCandidates = fileEntries.filter(e => /^trackanalyzer\.state(\s*\(\d+\))?\.json$/i.test(e.file.name));
+        stateCandidates.sort((a, b) => (b.file.lastModified || 0) - (a.file.lastModified || 0));
+        const stateEntry = stateCandidates[0] || null;
         let loadedStateFile = false;
+        let loadedStateJson = null;
         if (stateEntry) {
           try {
-            const stateJson = JSON.parse(await stateEntry.file.text());
-            await this.applyStateData(stateJson, true);
+            loadedStateJson = JSON.parse(await stateEntry.file.text());
+            await this.applyStateData(loadedStateJson, true);
             loadedStateFile = true;
           } catch (err) {
             console.warn('Could not parse trackanalyzer.state.json:', err);
+            this.toast(`Warning: could not parse ${stateEntry.file.name}`);
           }
         }
 
         const supported = fileEntries.filter(e => /\.(fit|gpx)(\.gz)?$/i.test(e.file.name));
         if (!supported.length) {
           if (loadedStateFile) {
-            this.toast('Loaded library state from trackanalyzer.state.json');
+            this.renderLibrary();
+            this.toast(`Loaded library state from ${stateEntry.file.name}`);
           } else {
             this.toast('No .fit or .gpx files found in selection.');
           }
@@ -5429,12 +5434,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             else knownPathNoSize.add(a.relativePath);
           }
         }
-        const stripRoot = (p) => {
-          if (!p) return '';
-          const norm = String(p).replace(/\\/g, '/');
-          const idx = norm.indexOf('/');
-          return idx >= 0 ? norm.slice(idx + 1) : norm;
-        };
+        const stripRoot = (p) => this.stripRootPath(p);
 
         const deletedPathSet = new Set();
         const deletedSubPathSet = new Set();
@@ -5447,19 +5447,52 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (d.fileName && d.fileSize != null) deletedNameSizeSet.add(`${d.fileName}|${d.fileSize}`);
         }
 
+        // If a sidecar state file with keptFiles was loaded, build fast kept lookup sets
+        let keptPaths = null, keptSubs = null, keptNameSizes = null, keptNames = null, stateExportTs = 0;
+        if (loadedStateJson && Array.isArray(loadedStateJson.keptFiles) && loadedStateJson.keptFiles.length) {
+          keptPaths = new Set();
+          keptSubs = new Set();
+          keptNameSizes = new Set();
+          keptNames = new Set();
+          stateExportTs = loadedStateJson.exportedAt ? Date.parse(loadedStateJson.exportedAt) : 0;
+          for (const k of loadedStateJson.keptFiles) {
+            if (k.relativePath) keptPaths.add(k.relativePath);
+            const sub = k.subPath || stripRoot(k.relativePath);
+            if (sub) keptSubs.add(sub);
+            if (k.fileName && k.fileSize != null) keptNameSizes.add(`${k.fileName}|${k.fileSize}`);
+            if (k.fileName) keptNames.add(k.fileName);
+          }
+        }
+        const isEntryInKept = (entry) => {
+          if (!keptPaths) return false;
+          const rel = entry.relativePath || entry.file.name;
+          const sub = stripRoot(rel);
+          return keptPaths.has(rel) || (sub && keptSubs.has(sub)) ||
+            keptNameSizes.has(`${entry.file.name}|${entry.file.size}`) || keptNames.has(entry.file.name);
+        };
+
         const toParse = [];
         let skippedDup = 0;
         let skippedDeleted = 0;
         for (const entry of supported) {
           const rel = entry.relativePath || entry.file.name;
           const sub = stripRoot(rel);
-          if (deletedPathSet.has(rel) || (sub && deletedSubPathSet.has(sub)) || deletedNameSizeSet.has(`${entry.file.name}|${entry.file.size}`)) {
+          const inDeleted = deletedPathSet.has(rel) || (sub && deletedSubPathSet.has(sub)) || deletedNameSizeSet.has(`${entry.file.name}|${entry.file.size}`);
+          // Also skip files that existed before stateExportTs and were intentionally excluded from keptFiles
+          const excludedByKept = keptPaths && !isEntryInKept(entry) &&
+            stateExportTs > 0 && Number.isFinite(entry.file.lastModified) && entry.file.lastModified <= stateExportTs;
+          if (inDeleted || excludedByKept) {
             skippedDeleted++;
           } else if (knownPathSize.has(`${rel}|${entry.file.size}`) || knownPathNoSize.has(rel)) {
             skippedDup++;
           } else {
             toParse.push(entry);
           }
+        }
+
+        // Prioritize files explicitly in keptFiles so the preferred copy wins any duplicate group
+        if (keptPaths && toParse.length > 1) {
+          toParse.sort((a, b) => (isEntryInKept(b) ? 1 : 0) - (isEntryInKept(a) ? 1 : 0));
         }
 
         if (!toParse.length) {
