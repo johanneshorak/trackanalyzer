@@ -709,6 +709,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
       --cat-mountainbiking-bg: rgba(140, 59, 114, 0.12);
       --cat-cycling: #0f7682;
       --cat-cycling-bg: rgba(15, 118, 130, 0.12);
+      --cat-skiing: #2b8cbe;
+      --cat-skiing-bg: rgba(43, 140, 190, 0.13);
       --cat-other: #626d75;
       --cat-other-bg: rgba(98, 109, 117, 0.12);
 
@@ -754,6 +756,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
       --cat-mountainbiking-bg: rgba(207, 111, 176, 0.18);
       --cat-cycling: #2cb5c4;
       --cat-cycling-bg: rgba(44, 181, 196, 0.18);
+      --cat-skiing: #56b4e9;
+      --cat-skiing-bg: rgba(86, 180, 233, 0.18);
       --cat-other: #8e9ba4;
       --cat-other-bg: rgba(142, 155, 164, 0.16);
 
@@ -1026,6 +1030,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
     .cat-mountainbiking .cat-dot { background: var(--cat-mountainbiking); }
     .cat-cycling { background: var(--cat-cycling-bg); color: var(--cat-cycling); }
     .cat-cycling .cat-dot { background: var(--cat-cycling); }
+    .cat-skiing { background: var(--cat-skiing-bg); color: var(--cat-skiing); }
+    .cat-skiing .cat-dot { background: var(--cat-skiing); }
     .cat-other { background: var(--cat-other-bg); color: var(--cat-other); }
     .cat-other .cat-dot { background: var(--cat-other); }
 
@@ -1041,10 +1047,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
     }
     .status-unique { background: var(--bg-subtle); color: var(--text-muted); }
     .status-dup { background: var(--danger-soft); color: var(--danger); }
+    .status-maybe { background: var(--cat-trailrun-bg); color: var(--cat-trailrun); }
     .status-keep { background: var(--accent-soft); color: var(--accent); }
     tr.dup-group-row td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+    tr.dup-maybe-row td:first-child { box-shadow: inset 3px 0 0 var(--cat-trailrun); }
     tr.dup-keep-row td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
     .nav-badge.has-dups { background: var(--danger-soft); color: var(--danger); }
+    .nav-badge.has-maybe { background: var(--cat-trailrun-bg); color: var(--cat-trailrun); }
 
     /* Import Progress Banner */
     .import-banner {
@@ -2147,6 +2156,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 <button class="type-chip" data-type="mountaineering"><span class="cat-dot" style="background:var(--cat-mountaineering)"></span>Mountaineering</button>
                 <button class="type-chip" data-type="mountainbiking"><span class="cat-dot" style="background:var(--cat-mountainbiking)"></span>Mountainbiking</button>
                 <button class="type-chip" data-type="cycling"><span class="cat-dot" style="background:var(--cat-cycling)"></span>Cycling</button>
+                <button class="type-chip" data-type="skiing"><span class="cat-dot" style="background:var(--cat-skiing)"></span>Skiing</button>
                 <button class="type-chip" data-type="other"><span class="cat-dot" style="background:var(--cat-other)"></span>Other</button>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex:1; justify-content:flex-end; flex-wrap:wrap;">
@@ -2278,6 +2288,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <option value="mountaineering">Mountaineering</option>
               <option value="mountainbiking">Mountainbiking</option>
               <option value="cycling">Cycling</option>
+              <option value="skiing">Skiing</option>
               <option value="other">Other</option>
             </select>
             <input type="text" id="detail-title-input" class="detail-title-input" aria-label="Activity title" />
@@ -2438,6 +2449,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <span><span class="cat-dot" style="display:inline-block; background:var(--cat-mountaineering); margin-right:4px;"></span>Mountaineering</span>
             <span><span class="cat-dot" style="display:inline-block; background:var(--cat-mountainbiking); margin-right:4px;"></span>Mountainbiking</span>
             <span><span class="cat-dot" style="display:inline-block; background:var(--cat-cycling); margin-right:4px;"></span>Cycling</span>
+            <span><span class="cat-dot" style="display:inline-block; background:var(--cat-skiing); margin-right:4px;"></span>Skiing</span>
           </div>
         </div>
       </section>
@@ -2479,7 +2491,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <div class="segmented-control" id="files-filter-mode">
                 <button data-fmode="all" class="active">All Files</button>
-                <button data-fmode="dups">Duplicates Only</button>
+                <button data-fmode="dups">Exact Duplicates</button>
+                <button data-fmode="maybe">Possible (±10m)</button>
               </div>
               <div class="search-box" style="min-width:220px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -2545,6 +2558,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       mountaineering: { label: 'Mountaineering', color: '#1e5da6' },
       mountainbiking: { label: 'Mountainbiking', color: '#8c3b72' },
       cycling: { label: 'Cycling', color: '#0f7682' },
+      skiing: { label: 'Skiing', color: '#2b8cbe' },
       other: { label: 'Other', color: '#626d75' }
     };
 
@@ -3079,6 +3093,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const gainPerKm = elevGain / distKm;
 
         // 1. Explicit keywords / FIT sport tags
+        if (/\bski(ing|tour|touren|lauf|mountaineering)?\b|skitour|langlauf|tourenski|freeride|piste|abfahrt|snowboard|backcountry.?ski/.test(text) ||
+            rawSport === 'alpine_skiing' || rawSport === 'cross_country_skiing') {
+          return 'skiing';
+        }
         if (/mountain.?bik|\bmtb\b|enduro|downhill|trail.?bike|bikepark|e-?mtb/.test(text) ||
             (rawSport === 'cycling' && (rawSubSport === 'mountain' || rawSubSport === 'downhill' || rawSubSport === 'e_bike_mountain'))) {
           return 'mountainbiking';
@@ -3822,7 +3840,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const buckets = new Map();
         for (const a of activities) {
           const ym = Utils.formatLocalDate(a.startTime).slice(0, 7);
-          if (!buckets.has(ym)) buckets.set(ym, { ym, run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, other: 0, total: 0 });
+          if (!buckets.has(ym)) buckets.set(ym, { ym, run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0, other: 0, total: 0 });
           const b = buckets.get(ym);
           const km = a.distance / 1000;
           b[a.type] = (b[a.type] || 0) + km;
@@ -3849,7 +3867,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         const slotW = plotW / Math.max(1, months.length);
         const barW = Math.min(34, Math.max(8, slotW * 0.62));
-        const cats = ['run', 'trailrun', 'hike', 'mountaineering', 'mountainbiking', 'cycling', 'other'];
+        const cats = ['run', 'trailrun', 'hike', 'mountaineering', 'mountainbiking', 'cycling', 'skiing', 'other'];
 
         months.forEach((m, idx) => {
           const x = padL + idx * slotW + (slotW - barW) / 2;
@@ -4569,6 +4587,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         filesFilterMode: 'all',
         filesSearch: '',
         filesSelectedIds: new Set(),
+        libraryScrollY: 0,
         importCancelled: false
       },
 
@@ -4726,13 +4745,68 @@ svg.leaflet-image-layer.leaflet-interactive path {
             for (const act of list) {
               const isKeep = act.id === keepId;
               if (!isKeep) { extraCount++; extraIds.push(act.id); }
-              byActId.set(act.id, { key, groupNum: dupGroupCount, groupSize: list.length, isDup: true, isKeep, isExtra: !isKeep });
+              byActId.set(act.id, {
+                key, groupNum: dupGroupCount, groupSize: list.length,
+                isDup: true, isKeep, isExtra: !isKeep,
+                isMaybeDup: false, maybeGroupNum: 0, maybeGroupSize: 1, maybeDeltaSec: 0
+              });
             }
           } else {
-            byActId.set(list[0].id, { key, groupNum: 0, groupSize: 1, isDup: false, isKeep: true, isExtra: false });
+            byActId.set(list[0].id, {
+              key, groupNum: 0, groupSize: 1,
+              isDup: false, isKeep: true, isExtra: false,
+              isMaybeDup: false, maybeGroupNum: 0, maybeGroupSize: 1, maybeDeltaSec: 0
+            });
           }
         }
-        return { dupGroupCount, extraCount, extraIds, byActId, uniqueCount: groupsMap.size };
+
+        // Second check: Possible duplicates whose startTime is within 10 minutes (600,000 ms)
+        const TEN_MIN_MS = 10 * 60 * 1000;
+        const withTime = this.state.activities
+          .filter(a => Number.isFinite(a.startTime) && a.startTime > 0)
+          .sort((a, b) => a.startTime - b.startTime);
+
+        let maybeGroupCount = 0;
+        let maybeFileCount = 0;
+        let cluster = [];
+
+        const flushCluster = () => {
+          if (cluster.length > 1) {
+            // Only flag as a "Possible Duplicate" group if it spans >= 2 distinct content keys
+            // (so pairs already fully grouped as Exact Duplicates aren't double-counted)
+            const distinctKeys = new Set(cluster.map(a => byActId.get(a.id).key));
+            if (distinctKeys.size > 1) {
+              maybeGroupCount++;
+              const baseTs = cluster[0].startTime;
+              for (const act of cluster) {
+                const info = byActId.get(act.id);
+                info.isMaybeDup = true;
+                info.maybeGroupNum = maybeGroupCount;
+                info.maybeGroupSize = cluster.length;
+                info.maybeDeltaSec = Math.round((act.startTime - baseTs) / 1000);
+                maybeFileCount++;
+              }
+            }
+          }
+          cluster = [];
+        };
+
+        for (let i = 0; i < withTime.length; i++) {
+          const act = withTime[i];
+          if (!cluster.length || (act.startTime - cluster[cluster.length - 1].startTime) <= TEN_MIN_MS) {
+            cluster.push(act);
+          } else {
+            flushCluster();
+            cluster.push(act);
+          }
+        }
+        flushCluster();
+
+        return {
+          dupGroupCount, extraCount, extraIds,
+          maybeGroupCount, maybeFileCount,
+          byActId, uniqueCount: groupsMap.size
+        };
       },
 
       updateBadges() {
@@ -4741,18 +4815,28 @@ svg.leaflet-image-layer.leaflet-interactive path {
         document.getElementById('badge-segments').textContent = this.state.segments.length;
         const filesBadge = document.getElementById('badge-files');
         if (filesBadge) {
-          const { extraCount } = this.getDuplicateAnalysis();
-          filesBadge.textContent = extraCount > 0 ? `${this.state.activities.length} · ${extraCount} dup` : String(this.state.activities.length);
+          const { extraCount, maybeGroupCount } = this.getDuplicateAnalysis();
+          if (extraCount > 0) {
+            filesBadge.textContent = `${this.state.activities.length} · ${extraCount} dup`;
+          } else if (maybeGroupCount > 0) {
+            filesBadge.textContent = `${this.state.activities.length} · ${maybeGroupCount}?`;
+          } else {
+            filesBadge.textContent = String(this.state.activities.length);
+          }
           filesBadge.classList.toggle('has-dups', extraCount > 0);
+          filesBadge.classList.toggle('has-maybe', extraCount === 0 && maybeGroupCount > 0);
         }
       },
 
       switchView(viewName) {
+        const fromView = this.state.activeView;
+        if (fromView === 'library' && viewName !== 'library') {
+          this.state.libraryScrollY = window.scrollY;
+        }
         if (viewName !== 'activity') {
           this.state.previousView = viewName;
         }
         this.state.activeView = viewName;
-        window.scrollTo(0, 0);
         ['library', 'activity', 'map', 'points', 'segments', 'files'].forEach(v => {
           document.getElementById('view-' + v).classList.toggle('hidden', v !== viewName);
         });
@@ -4760,12 +4844,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
           btn.classList.toggle('active', btn.dataset.view === viewName);
         });
 
-        if (viewName === 'library') this.renderLibrary();
-        else if (viewName === 'map') this.renderMapExplorer();
-        else if (viewName === 'points') this.renderPointsView();
-        else if (viewName === 'segments') this.renderSegmentsView();
-        else if (viewName === 'files') this.renderFilesView();
-        else if (viewName === 'activity') this.renderActivityDetail();
+        if (viewName === 'library') {
+          this.renderLibrary();
+          if (fromView === 'activity') {
+            const targetY = this.state.libraryScrollY || 0;
+            requestAnimationFrame(() => window.scrollTo(0, targetY));
+          } else {
+            window.scrollTo(0, 0);
+          }
+        } else {
+          window.scrollTo(0, 0);
+          if (viewName === 'map') this.renderMapExplorer();
+          else if (viewName === 'points') this.renderPointsView();
+          else if (viewName === 'segments') this.renderSegmentsView();
+          else if (viewName === 'files') this.renderFilesView();
+          else if (viewName === 'activity') this.renderActivityDetail();
+        }
       },
 
       /* -------------------- FILE IMPORT (FOLDER, SYNC, FILES, DRAG & DROP) -------------------- */
@@ -5047,7 +5141,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const avgPace = totalDist > 0 ? totalTime / (totalDist / 1000) : 0;
 
         // Category breakdown
-        const counts = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0 };
+        const counts = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0 };
         list.forEach(a => { if (counts[a.type] != null) counts[a.type]++; });
         const breakdownStr = Object.entries(counts)
           .filter(([, c]) => c > 0)
@@ -5683,6 +5777,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <span><span class="cat-dot" style="display:inline-block; background:var(--cat-mountaineering); margin-right:4px;"></span>Mountaineering</span>
               <span><span class="cat-dot" style="display:inline-block; background:var(--cat-mountainbiking); margin-right:4px;"></span>Mountainbiking</span>
               <span><span class="cat-dot" style="display:inline-block; background:var(--cat-cycling); margin-right:4px;"></span>Cycling</span>
+              <span><span class="cat-dot" style="display:inline-block; background:var(--cat-skiing); margin-right:4px;"></span>Skiing</span>
             `;
           }
         }
@@ -5757,7 +5852,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (!poi) return;
 
         const matches = Analytics.matchPointAcrossLibrary(poi, this.state.activities);
-        const byCat = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, other: 0 };
+        const byCat = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0, other: 0 };
         matches.forEach(m => { byCat[m.activity.type] = (byCat[m.activity.type] || 0) + 1; });
         const totalPasses = matches.reduce((s, m) => s + m.passes, 0);
 
@@ -5786,7 +5881,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <div class="stat-tile"><div class="stat-tile-label">Total Passes</div><div class="stat-tile-val">${totalPasses}</div></div>
               <div class="stat-tile"><div class="stat-tile-label">Runs / Trailruns</div><div class="stat-tile-val">${byCat.run} / ${byCat.trailrun}</div></div>
               <div class="stat-tile"><div class="stat-tile-label">Hikes / Mount.</div><div class="stat-tile-val">${byCat.hike} / ${byCat.mountaineering}</div></div>
-              <div class="stat-tile"><div class="stat-tile-label">MTB / Cycling</div><div class="stat-tile-val">${byCat.mountainbiking} / ${byCat.cycling}</div></div>
+              <div class="stat-tile"><div class="stat-tile-label">MTB / Cyc / Ski</div><div class="stat-tile-val">${byCat.mountainbiking} / ${byCat.cycling} / ${byCat.skiing}</div></div>
               <div class="stat-tile"><div class="stat-tile-label">First / Latest</div><div class="stat-tile-val" style="font-size:12.5px;">${matches.length ? Utils.formatLocalDate(matches[matches.length - 1].visitTime) + ' – ' + Utils.formatLocalDate(matches[0].visitTime) : '—'}</div></div>
             </div>
 
@@ -6076,24 +6171,25 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <div class="kpi-sub">By start time, distance &amp; location</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Duplicate Groups</div>
-            <div class="kpi-value" style="${analysis.dupGroupCount ? 'color:var(--danger);' : ''}">${analysis.dupGroupCount}</div>
-            <div class="kpi-sub">${analysis.dupGroupCount ? 'Activities with multiple files' : 'No duplicates detected'}</div>
+            <div class="kpi-label">Exact Duplicates</div>
+            <div class="kpi-value" style="${analysis.extraCount ? 'color:var(--danger);' : ''}">${analysis.extraCount}</div>
+            <div class="kpi-sub">${analysis.dupGroupCount ? `${analysis.dupGroupCount} group${analysis.dupGroupCount === 1 ? '' : 's'} · safe to deduplicate` : 'None detected'}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Extra Duplicate Files</div>
-            <div class="kpi-value" style="${analysis.extraCount ? 'color:var(--danger);' : ''}">${analysis.extraCount}</div>
-            <div class="kpi-sub">${analysis.extraCount ? 'Safe to remove while keeping 1 copy' : 'Library is clean'}</div>
+            <div class="kpi-label">Possible Duplicates (±10m)</div>
+            <div class="kpi-value" style="${analysis.maybeGroupCount ? 'color:var(--cat-trailrun);' : ''}">${analysis.maybeGroupCount}</div>
+            <div class="kpi-sub">${analysis.maybeGroupCount ? `${analysis.maybeFileCount} files starting within 10 min` : 'No close start times'}</div>
           </div>
         `;
 
-        // Filter & sort (duplicate groups first, grouped together)
+        // Filter & sort (Exact Duplicates first, then Possible ±10m Duplicates, then Unique files)
         const q = (this.state.filesSearch || '').trim().toLowerCase();
         const mode = this.state.filesFilterMode;
         const rows = this.state.activities
           .map(act => ({ act, info: analysis.byActId.get(act.id) }))
           .filter(({ act, info }) => {
             if (mode === 'dups' && !info.isDup) return false;
+            if (mode === 'maybe' && !info.isMaybeDup) return false;
             if (q) {
               const hay = `${act.fileName || ''} ${act.relativePath || ''} ${act.title || ''}`.toLowerCase();
               if (!hay.includes(q)) return false;
@@ -6101,10 +6197,16 @@ svg.leaflet-image-layer.leaflet-interactive path {
             return true;
           })
           .sort((a, b) => {
-            if (a.info.isDup !== b.info.isDup) return a.info.isDup ? -1 : 1;
-            if (a.info.isDup && b.info.isDup) {
+            const rank = (x) => x.info.isDup ? 0 : (x.info.isMaybeDup ? 1 : 2);
+            const ra = rank(a), rb = rank(b);
+            if (ra !== rb) return ra - rb;
+            if (ra === 0) {
               if (a.info.groupNum !== b.info.groupNum) return a.info.groupNum - b.info.groupNum;
               if (a.info.isKeep !== b.info.isKeep) return a.info.isKeep ? -1 : 1;
+            }
+            if (ra === 1) {
+              if (a.info.maybeGroupNum !== b.info.maybeGroupNum) return a.info.maybeGroupNum - b.info.maybeGroupNum;
+              return (a.act.startTime || 0) - (b.act.startTime || 0);
             }
             return (b.act.startTime || 0) - (a.act.startTime || 0);
           });
@@ -6116,18 +6218,29 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         const tbody = document.getElementById('files-tbody');
         if (!rows.length) {
-          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:28px; color:var(--text-muted);">${mode === 'dups' ? 'No duplicate files found.' : 'No imported files yet.'}</td></tr>`;
+          const emptyMsg = mode === 'dups'
+            ? 'No exact duplicate files found.'
+            : (mode === 'maybe' ? 'No tracks with start times within 10 minutes of another track.' : 'No imported files yet.');
+          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:28px; color:var(--text-muted);">${emptyMsg}</td></tr>`;
           return;
         }
 
         tbody.innerHTML = rows.map(({ act, info }) => {
           const checked = this.state.filesSelectedIds.has(act.id) ? 'checked' : '';
-          const rowCls = info.isDup ? (info.isKeep ? 'dup-keep-row' : 'dup-group-row') : '';
-          const statusHtml = !info.isDup
-            ? '<span class="status-pill status-unique">Unique</span>'
-            : (info.isKeep
-              ? `<span class="status-pill status-keep" title="Recommended copy to keep in duplicate group #${info.groupNum}">Group #${info.groupNum} · Keep</span>`
-              : `<span class="status-pill status-dup" title="Duplicate copy in group #${info.groupNum} (${info.groupSize} total)">Group #${info.groupNum} · Duplicate</span>`);
+          const rowCls = info.isDup
+            ? (info.isKeep ? 'dup-keep-row' : 'dup-group-row')
+            : (info.isMaybeDup ? 'dup-maybe-row' : '');
+          const pills = [];
+          if (info.isDup) {
+            pills.push(info.isKeep
+              ? `<span class="status-pill status-keep" title="Recommended copy to keep in exact duplicate group #${info.groupNum}">Group #${info.groupNum} · Keep</span>`
+              : `<span class="status-pill status-dup" title="Exact duplicate in group #${info.groupNum} (${info.groupSize} total)">Group #${info.groupNum} · Duplicate</span>`);
+          }
+          if (info.isMaybeDup) {
+            const deltaTxt = info.maybeDeltaSec > 0 ? ` (+${Utils.formatDuration(info.maybeDeltaSec)})` : '';
+            pills.push(`<span class="status-pill status-maybe" title="Starts within 10 minutes of another track (cluster #${info.maybeGroupNum}, ${info.maybeGroupSize} tracks)${deltaTxt}">Possible #${info.maybeGroupNum} · ±10m${deltaTxt}</span>`);
+          }
+          const statusHtml = pills.length ? `<div style="display:flex; flex-direction:column; gap:3px; align-items:flex-start;">${pills.join('')}</div>` : '<span class="status-pill status-unique">Unique</span>';
           const sizeStr = act.fileSize != null ? (act.fileSize >= 1048576 ? (act.fileSize / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(act.fileSize / 1024)) + ' KB') : '—';
           return `
             <tr class="${rowCls}" data-file-row="${act.id}" style="cursor:default;">
