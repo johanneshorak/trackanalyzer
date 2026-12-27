@@ -1892,6 +1892,149 @@ svg.leaflet-image-layer.leaflet-interactive path {
       background: var(--bg-subtle);
     }
 
+    .modal-card.modal-card-wide {
+      max-width: 1120px;
+      width: 96vw;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-card.modal-card-wide .modal-body {
+      padding: 0;
+      overflow: hidden;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .export-card-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      height: min(74vh, 720px);
+      min-height: 460px;
+    }
+
+    @media (max-width: 820px) {
+      .export-card-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        height: auto;
+        max-height: 75vh;
+        overflow-y: auto;
+      }
+    }
+
+    .export-card-controls {
+      padding: 14px 16px;
+      border-right: 1px solid var(--border-hairline);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--bg-surface);
+    }
+
+    .export-card-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .export-card-section:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .export-card-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .export-fields-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 8px;
+    }
+
+    .export-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .export-check input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .export-dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      background: var(--bg-subtle);
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .export-dropzone:hover {
+      border-color: var(--accent);
+      color: var(--text-primary);
+    }
+
+    .export-card-stage {
+      background: #14181f;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+      min-height: 300px;
+    }
+
+    .export-card-canvas-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .export-card-canvas {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      border-radius: 6px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+      background: #0d1117;
+    }
+
+    .export-card-status {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
     .form-row {
       display: flex;
       flex-direction: column;
@@ -2333,6 +2476,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <button class="btn btn-sm" id="btn-act-add-segment">+ Segment</button>
             <button class="btn btn-sm" id="btn-act-repair-ele" title="Detect and smooth sudden jumps/spikes in the elevation profile and recalculate ascent/descent">Repair Elevation</button>
             <button class="btn btn-sm hidden" id="btn-act-revert-ele" title="Restore the original unrepaired elevation profile">Revert Ele</button>
+            <button class="btn btn-sm" id="btn-act-export-card" title="Export a 9:16 social media story or 16:9 title card overview image">Export Card</button>
             <button class="btn btn-sm btn-danger" id="btn-act-delete" title="Remove this activity from library">Delete</button>
           </div>
         </div>
@@ -5017,6 +5161,732 @@ svg.leaflet-image-layer.leaflet-interactive path {
     };
 
     /* =========================================================================
+       8B. OVERVIEW CARD EXPORTER (9:16 SOCIAL MEDIA & 16:9 TITLE CARDS)
+       ========================================================================= */
+    const CardExporter = {
+      _tileCache: new Map(),
+
+      LAYERS: {
+        opentopo: {
+          label: 'OpenTopoMap',
+          url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+          subdomains: ['a', 'b', 'c'],
+          maxZoom: 17,
+          attribution: '© OpenTopoMap / OSM'
+        },
+        topo: {
+          label: 'Esri World Topo',
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+          subdomains: [],
+          maxZoom: 18,
+          attribution: '© Esri World Topo'
+        },
+        voyager: {
+          label: 'CARTO Voyager',
+          url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+          subdomains: ['a', 'b', 'c', 'd'],
+          maxZoom: 19,
+          attribution: '© CARTO / OSM'
+        },
+        sat: {
+          label: 'Esri Satellite',
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          subdomains: [],
+          maxZoom: 18,
+          attribution: '© Esri World Imagery'
+        },
+        light: {
+          label: 'CARTO Light',
+          url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
+          subdomains: ['a', 'b', 'c', 'd'],
+          maxZoom: 19,
+          attribution: '© CARTO / OSM'
+        },
+        dark: {
+          label: 'CARTO Dark',
+          url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+          subdomains: ['a', 'b', 'c', 'd'],
+          maxZoom: 19,
+          attribution: '© CARTO / OSM'
+        }
+      },
+
+      lonToWorldX(lon, z) {
+        return ((lon + 180) / 360) * 256 * Math.pow(2, z);
+      },
+
+      latToWorldY(lat, z) {
+        const clamped = Math.max(-85.05112878, Math.min(85.05112878, lat));
+        const rad = clamped * Math.PI / 180;
+        return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * 256 * Math.pow(2, z);
+      },
+
+      loadTile(url) {
+        if (this._tileCache.has(url)) {
+          return Promise.resolve(this._tileCache.get(url));
+        }
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            if (this._tileCache.size >= 400) {
+              const oldest = this._tileCache.keys().next().value;
+              this._tileCache.delete(oldest);
+            }
+            this._tileCache.set(url, img);
+            resolve(img);
+          };
+          img.onerror = () => {
+            resolve(null);
+          };
+          img.src = url;
+        });
+      },
+
+      drawOutlinedText(ctx, text, x, y, opts = {}) {
+        const {
+          font = '700 42px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          align = 'left',
+          baseline = 'alphabetic',
+          fill = '#ffffff',
+          stroke = 'rgba(0, 0, 0, 0.94)',
+          lineWidth = 6,
+          shadow = true
+        } = opts;
+
+        ctx.save();
+        ctx.font = font;
+        ctx.textAlign = align;
+        ctx.textBaseline = baseline;
+        ctx.lineJoin = 'round';
+        ctx.miterLimit = 2;
+
+        if (shadow) {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+          ctx.shadowBlur = Math.max(4, lineWidth * 1.4);
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 2;
+        }
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.strokeText(text, x, y);
+
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = fill;
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      },
+
+      wrapText(ctx, text, maxWidth, maxLines = 2) {
+        const str = String(text || '').trim();
+        if (!str) return [];
+        const words = str.split(/\s+/);
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+          const test = cur ? `${cur} ${w}` : w;
+          if (ctx.measureText(test).width <= maxWidth || !cur) {
+            cur = test;
+          } else {
+            lines.push(cur);
+            cur = w;
+            if (lines.length === maxLines - 1) break;
+          }
+        }
+        if (cur) {
+          // Append remaining words if we stopped early
+          const usedCount = lines.join(' ').split(/\s+/).filter(Boolean).length;
+          const rest = words.slice(usedCount).join(' ');
+          let lastLine = rest || cur;
+          while (ctx.measureText(lastLine).width > maxWidth && lastLine.length > 3) {
+            lastLine = lastLine.slice(0, -2) + '…';
+          }
+          lines.push(lastLine);
+        }
+        return lines.slice(0, maxLines);
+      },
+
+      buildStatItems(act, fields) {
+        const items = [];
+        if (fields.distance) items.push({ label: 'DISTANCE', value: Utils.formatDistance(act.distance) });
+        if (fields.duration) items.push({ label: 'DURATION', value: Utils.formatDuration(act.movingTime) });
+        if (fields.elevGain) items.push({ label: 'ELEV GAIN', value: `+${Math.round(act.elevGain || 0).toLocaleString()} m` });
+        if (fields.elapsedTime) items.push({ label: 'ELAPSED', value: Utils.formatDuration(act.elapsedTime) });
+        if (fields.elevLoss) items.push({ label: 'ELEV LOSS', value: `-${Math.round(act.elevLoss || 0).toLocaleString()} m` });
+        if (fields.maxEle && act.maxEle != null) items.push({ label: 'MAX ELEV', value: `${Math.round(act.maxEle).toLocaleString()} m` });
+        if (fields.avgPace && act.avgPace) items.push({ label: 'AVG PACE', value: Utils.formatPace(act.avgPace) });
+        if (fields.avgSpeed && act.avgSpeed) items.push({ label: 'AVG SPEED', value: Utils.formatSpeed(act.avgSpeed) });
+        if (fields.avgHr && act.avgHr) items.push({ label: 'AVG HR', value: `${Math.round(act.avgHr)} bpm` });
+        if (fields.maxHr && act.maxHr) items.push({ label: 'MAX HR', value: `${Math.round(act.maxHr)} bpm` });
+        if (fields.avgCadence && act.avgCadence) items.push({ label: 'CADENCE', value: `${Math.round(act.avgCadence)} spm` });
+        return items;
+      },
+
+      drawFallbackTopoBg(ctx, W, H) {
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, '#18222d');
+        grad.addColorStop(1, '#0f1720');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.lineWidth = 1;
+        const step = 64;
+        for (let x = 0; x < W; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y < H; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+        ctx.restore();
+      },
+
+      async render(canvas, act, cfg) {
+        const isPortrait = cfg.format === '9:16';
+        const W = isPortrait ? 1080 : 1920;
+        const H = isPortrait ? 1920 : 1080;
+        if (canvas.width !== W || canvas.height !== H) {
+          canvas.width = W;
+          canvas.height = H;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, W, H);
+
+        const padX = isPortrait ? 72 : 96;
+        const padTop = isPortrait ? 92 : 68;
+        const padBottom = isPortrait ? 88 : 66;
+        const innerW = W - padX * 2;
+        const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+        // Compute layout zones so map track & overlays avoid text blocks
+        const stats = this.buildStatItems(act, cfg.fields);
+        const hasTitle = cfg.fields.title && (cfg.customTitle || '').trim().length > 0;
+        const hasDate = cfg.fields.startDate || cfg.fields.startTime;
+        const hasCat = cfg.fields.category;
+        const hasHeader = hasTitle || hasDate || hasCat;
+
+        const hasElevData = act.track && act.track.ele && act.track.ele.some(v => Number.isFinite(v));
+        const showElev = Boolean(cfg.showElevOverlay && hasElevData);
+
+        const titleSize = Number(cfg.titleFontSize) || (isPortrait ? 66 : 62);
+        const headerHeightEst = hasHeader
+          ? (hasCat ? 48 : 0) + (hasTitle ? Math.round(titleSize * 2.05) : 0) + (hasDate ? 48 : 0) + 24
+          : 0;
+
+        const statCols = isPortrait
+          ? (stats.length <= 2 ? Math.max(1, stats.length) : stats.length <= 4 ? 2 : 3)
+          : Math.min(Math.max(1, stats.length), stats.length <= 4 ? stats.length : 4);
+        const statRows = stats.length ? Math.ceil(stats.length / statCols) : 0;
+        const statRowH = isPortrait ? 128 : 112;
+        const statsHeightEst = statRows ? statRows * statRowH + 10 : 0;
+        const elevHeightEst = showElev ? (isPortrait ? 200 : 168) : 0;
+
+        let safeTop = padTop + 30;
+        let safeBottom = H - padBottom - 30;
+        if (cfg.layout === 'split') {
+          safeTop = padTop + headerHeightEst + 30;
+          safeBottom = H - padBottom - statsHeightEst - (showElev ? elevHeightEst + 28 : 0) - 30;
+        } else if (cfg.layout === 'bottom') {
+          safeTop = padTop + 30;
+          safeBottom = H - padBottom - headerHeightEst - statsHeightEst - (showElev ? elevHeightEst + 28 : 0) - 40;
+        } else if (cfg.layout === 'top') {
+          safeTop = padTop + headerHeightEst + statsHeightEst + (showElev ? elevHeightEst + 28 : 0) + 40;
+          safeBottom = H - padBottom - 30;
+        }
+        if (safeBottom - safeTop < 220) {
+          safeTop = H * 0.22;
+          safeBottom = H * 0.78;
+        }
+
+        let tilesFailed = 0;
+        let tilesTotal = 0;
+        let mapProjection = null;
+
+        // 1. BACKGROUND
+        if (cfg.bgType === 'image') {
+          if (cfg.bgImage) {
+            const img = cfg.bgImage;
+            const zoomFactor = Math.max(1, (Number(cfg.bgImgZoom) || 100) / 100);
+            const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight) * zoomFactor;
+            const dw = img.naturalWidth * scale;
+            const dh = img.naturalHeight * scale;
+            const slackX = Math.max(0, (dw - W) / 2);
+            const slackY = Math.max(0, (dh - H) / 2);
+            const offX = Math.max(-100, Math.min(100, Number(cfg.bgImgOffsetX) || 0)) / 100;
+            const offY = Math.max(-100, Math.min(100, Number(cfg.bgImgOffsetY) || 0)) / 100;
+            const dx = (W - dw) / 2 + offX * slackX;
+            const dy = (H - dh) / 2 + offY * slackY;
+            ctx.fillStyle = '#0d1117';
+            ctx.fillRect(0, 0, W, H);
+            ctx.save();
+            if (cfg.bgImgGrayscale) ctx.filter = 'grayscale(100%)';
+            ctx.drawImage(img, dx, dy, dw, dh);
+            ctx.restore();
+            if (cfg.bgDim > 0) {
+              ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(0.75, cfg.bgDim / 100)})`;
+              ctx.fillRect(0, 0, W, H);
+            }
+          } else {
+            this.drawFallbackTopoBg(ctx, W, H);
+            this.drawOutlinedText(ctx, 'Select a background image from the left panel', W / 2, H / 2, {
+              font: `600 ${isPortrait ? 32 : 36}px ${fontFamily}`,
+              align: 'center',
+              baseline: 'middle',
+              fill: 'rgba(255,255,255,0.85)',
+              lineWidth: 5
+            });
+          }
+        } else {
+          // MAP LAYER BACKGROUND
+          this.drawFallbackTopoBg(ctx, W, H);
+          const layer = this.LAYERS[cfg.mapLayer] || this.LAYERS.topo;
+          const t = act.track;
+          let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+          if (t && t.lat && t.lat.length) {
+            for (let i = 0; i < t.lat.length; i++) {
+              const la = t.lat[i], lo = t.lon[i];
+              if (!Number.isFinite(la) || !Number.isFinite(lo)) continue;
+              if (la < minLat) minLat = la;
+              if (la > maxLat) maxLat = la;
+              if (lo < minLon) minLon = lo;
+              if (lo > maxLon) maxLon = lo;
+            }
+          }
+          if (!Number.isFinite(minLat)) {
+            minLat = 47.25; maxLat = 47.28; minLon = 11.38; maxLon = 11.42;
+          }
+
+          const boxW = Math.max(240, W - padX * 2 - 40);
+          const boxH = Math.max(240, safeBottom - safeTop);
+          const boxCenterX = W / 2;
+          const boxCenterY = (safeTop + safeBottom) / 2;
+
+          let bestZ = 2;
+          const maxFitZ = Math.min(layer.maxZoom, 17);
+          for (let z = maxFitZ; z >= 2; z--) {
+            const x1 = this.lonToWorldX(minLon, z);
+            const x2 = this.lonToWorldX(maxLon, z);
+            const y1 = this.latToWorldY(maxLat, z);
+            const y2 = this.latToWorldY(minLat, z);
+            if ((x2 - x1) <= boxW * 0.88 && (y2 - y1) <= boxH * 0.88) {
+              bestZ = z;
+              break;
+            }
+          }
+          const z = Math.max(2, Math.min(layer.maxZoom, bestZ + (cfg.mapZoomOffset || 0)));
+          const midWX = (this.lonToWorldX(minLon, z) + this.lonToWorldX(maxLon, z)) / 2;
+          const midWY = (this.latToWorldY(maxLat, z) + this.latToWorldY(minLat, z)) / 2;
+          const originWX = midWX - boxCenterX;
+          const originWY = midWY - boxCenterY;
+
+          mapProjection = { z, originWX, originWY };
+
+          const numTiles = Math.pow(2, z);
+          const txMin = Math.floor(originWX / 256);
+          const txMax = Math.floor((originWX + W) / 256);
+          const tyMin = Math.max(0, Math.floor(originWY / 256));
+          const tyMax = Math.min(numTiles - 1, Math.floor((originWY + H) / 256));
+
+          const tileJobs = [];
+          for (let ty = tyMin; ty <= tyMax; ty++) {
+            for (let tx = txMin; tx <= txMax; tx++) {
+              const wrappedX = ((tx % numTiles) + numTiles) % numTiles;
+              let url = layer.url
+                .replace('{z}', z)
+                .replace('{x}', wrappedX)
+                .replace('{y}', ty);
+              if (layer.subdomains && layer.subdomains.length) {
+                const sub = layer.subdomains[(Math.abs(tx + ty)) % layer.subdomains.length];
+                url = url.replace('{s}', sub);
+              }
+              tilesTotal++;
+              tileJobs.push({
+                dx: Math.round(tx * 256 - originWX),
+                dy: Math.round(ty * 256 - originWY),
+                promise: this.loadTile(url)
+              });
+            }
+          }
+
+          const imgs = await Promise.all(tileJobs.map(j => j.promise));
+          ctx.save();
+          if (cfg.mapGrayscale) ctx.filter = 'grayscale(100%)';
+          for (let i = 0; i < tileJobs.length; i++) {
+            const img = imgs[i];
+            if (img) {
+              ctx.drawImage(img, tileJobs[i].dx, tileJobs[i].dy, 256, 256);
+            } else {
+              tilesFailed++;
+            }
+          }
+          ctx.restore();
+
+          if (cfg.bgDim > 0) {
+            ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(0.75, cfg.bgDim / 100)})`;
+            ctx.fillRect(0, 0, W, H);
+          }
+
+          // Attribution badge (tiny, bottom-right)
+          this.drawOutlinedText(ctx, layer.attribution, W - 20, H - 16, {
+            font: `500 18px ${fontFamily}`,
+            align: 'right',
+            baseline: 'bottom',
+            fill: 'rgba(255,255,255,0.88)',
+            lineWidth: 3.5,
+            shadow: false
+          });
+        }
+
+        // 2. TRACK RENDERING
+        const catMeta = CATEGORY_META[act.type] || CATEGORY_META.other;
+        const trackColor = cfg.trackColor === 'category' ? catMeta.color : cfg.trackColor;
+        const hasGps = act.track && act.track.lat && act.track.lat.length > 1;
+
+        if (hasGps && cfg.bgType === 'map' && cfg.showTrack && mapProjection) {
+          const { z, originWX, originWY } = mapProjection;
+          const pts = [];
+          const step = Math.max(1, Math.floor(act.track.lat.length / 2500));
+          for (let i = 0; i < act.track.lat.length; i += step) {
+            const la = act.track.lat[i], lo = act.track.lon[i];
+            if (!Number.isFinite(la) || !Number.isFinite(lo)) continue;
+            pts.push([this.lonToWorldX(lo, z) - originWX, this.latToWorldY(la, z) - originWY]);
+          }
+          // Ensure final point is included
+          const lastIdx = act.track.lat.length - 1;
+          if (Number.isFinite(act.track.lat[lastIdx]) && Number.isFinite(act.track.lon[lastIdx])) {
+            pts.push([
+              this.lonToWorldX(act.track.lon[lastIdx], z) - originWX,
+              this.latToWorldY(act.track.lat[lastIdx], z) - originWY
+            ]);
+          }
+          this.drawTrackPolyline(ctx, pts, trackColor, isPortrait ? 9 : 8);
+        } else if (hasGps && cfg.bgType === 'image' && cfg.showTrackOverlay) {
+          // Draw track silhouette centered in the open safe zone
+          const t = act.track;
+          let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+          for (let i = 0; i < t.lat.length; i++) {
+            const la = t.lat[i], lo = t.lon[i];
+            if (!Number.isFinite(la) || !Number.isFinite(lo)) continue;
+            if (la < minLat) minLat = la;
+            if (la > maxLat) maxLat = la;
+            if (lo < minLon) minLon = lo;
+            if (lo > maxLon) maxLon = lo;
+          }
+          if (Number.isFinite(minLat)) {
+            const midLatRad = ((minLat + maxLat) / 2) * Math.PI / 180;
+            const cosLat = Math.cos(midLatRad);
+            const spanX = Math.max(1e-6, (maxLon - minLon) * cosLat);
+            const spanY = Math.max(1e-6, maxLat - minLat);
+
+            const availW = innerW * (isPortrait ? 0.78 : 0.42);
+            const availH = Math.max(180, (safeBottom - safeTop) * 0.78);
+            const scale = Math.min(availW / spanX, availH / spanY);
+            const drawW = spanX * scale;
+            const drawH = spanY * scale;
+            const cx = isPortrait ? W / 2 : W - padX - drawW / 2 - 20;
+            const cy = (safeTop + safeBottom) / 2;
+            const left = cx - drawW / 2;
+            const top = cy - drawH / 2;
+
+            const pts = [];
+            const step = Math.max(1, Math.floor(t.lat.length / 2000));
+            for (let i = 0; i < t.lat.length; i += step) {
+              const la = t.lat[i], lo = t.lon[i];
+              if (!Number.isFinite(la) || !Number.isFinite(lo)) continue;
+              const px = left + (lo - minLon) * cosLat * scale;
+              const py = top + (maxLat - la) * scale;
+              pts.push([px, py]);
+            }
+            this.drawTrackPolyline(ctx, pts, trackColor, isPortrait ? 10 : 9);
+          }
+        }
+
+        // 3. MEASURE & DRAW HEADER, ELEVATION OVERLAY, AND STATS
+        const drawHeaderAt = (startY) => {
+          let y = startY;
+          if (hasCat) {
+            const badgeText = catMeta.label.toUpperCase();
+            const badgeFont = `800 ${isPortrait ? 24 : 22}px ${fontFamily}`;
+            ctx.save();
+            ctx.font = badgeFont;
+            const tw = ctx.measureText(badgeText).width;
+            const bw = tw + 36;
+            const bh = 40;
+            const bx = padX;
+            const by = y;
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, bw, bh, 20);
+            else ctx.rect(bx, by, bw, bh);
+            ctx.fillStyle = catMeta.color;
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.stroke();
+            ctx.restore();
+            this.drawOutlinedText(ctx, badgeText, padX + bw / 2, by + bh / 2 + 1, {
+              font: badgeFont,
+              align: 'center',
+              baseline: 'middle',
+              fill: '#ffffff',
+              lineWidth: 3.5,
+              shadow: false
+            });
+            y += bh + 18;
+          }
+
+          if (hasTitle) {
+            const titleFont = `800 ${titleSize}px ${fontFamily}`;
+            ctx.save();
+            ctx.font = titleFont;
+            const lines = this.wrapText(ctx, cfg.customTitle, innerW, 2);
+            ctx.restore();
+            for (const line of lines) {
+              this.drawOutlinedText(ctx, line, padX, y + titleSize * 0.86, {
+                font: titleFont,
+                align: 'left',
+                baseline: 'alphabetic',
+                fill: '#ffffff',
+                lineWidth: Math.max(4, Math.round(titleSize * 0.12))
+              });
+              y += Math.round(titleSize * 1.12);
+            }
+            y += 6;
+          }
+
+          if (hasDate) {
+            const parts = [];
+            if (cfg.fields.startDate) {
+              const d = new Date(act.startTime);
+              const dateStr = Number.isFinite(d.getTime())
+                ? d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                : Utils.formatLocalDate(act.startTime);
+              parts.push(dateStr);
+            }
+            if (cfg.fields.startTime) {
+              parts.push(Utils.formatLocalTime(act.startTime));
+            }
+            const dateText = parts.join(' · ');
+            const dateSize = isPortrait ? 32 : 28;
+            this.drawOutlinedText(ctx, dateText, padX, y + dateSize * 0.88, {
+              font: `600 ${dateSize}px ${fontFamily}`,
+              align: 'left',
+              baseline: 'alphabetic',
+              fill: '#ffffff',
+              lineWidth: 5
+            });
+            y += dateSize + 14;
+          }
+          return y;
+        };
+
+        const drawStatsAt = (startY) => {
+          if (!stats.length) return startY;
+          const colW = innerW / statCols;
+          const labelSize = isPortrait ? 22 : 20;
+          const valSize = isPortrait ? 52 : 48;
+
+          stats.forEach((st, idx) => {
+            const r = Math.floor(idx / statCols);
+            const c = idx % statCols;
+            const x = padX + c * colW;
+            const y = startY + r * statRowH;
+
+            this.drawOutlinedText(ctx, st.label, x, y + labelSize, {
+              font: `700 ${labelSize}px ${fontFamily}`,
+              align: 'left',
+              baseline: 'alphabetic',
+              fill: '#f1f5f9',
+              lineWidth: 4.5
+            });
+            this.drawOutlinedText(ctx, st.value, x, y + labelSize + valSize + 6, {
+              font: `800 ${valSize}px ${fontFamily}`,
+              align: 'left',
+              baseline: 'alphabetic',
+              fill: '#ffffff',
+              lineWidth: 7
+            });
+          });
+          return startY + statRows * statRowH;
+        };
+
+        const drawElevAt = (startY, boxH) => {
+          if (!showElev) return startY;
+          this.drawElevationOverlay(ctx, act, padX, startY, innerW, boxH, fontFamily);
+          return startY + boxH;
+        };
+
+        // Measure exact header height for bottom-aligned layout
+        const measureHeaderHeight = () => {
+          let h = 0;
+          if (hasCat) h += 58;
+          if (hasTitle) {
+            ctx.save();
+            ctx.font = `800 ${titleSize}px ${fontFamily}`;
+            const lines = this.wrapText(ctx, cfg.customTitle, innerW, 2);
+            ctx.restore();
+            h += lines.length * Math.round(titleSize * 1.12) + 6;
+          }
+          if (hasDate) h += (isPortrait ? 32 : 28) + 14;
+          return h;
+        };
+
+        if (cfg.layout === 'split') {
+          if (hasHeader) drawHeaderAt(padTop);
+          const bottomStatsY = H - padBottom - statsHeightEst;
+          if (stats.length) drawStatsAt(bottomStatsY);
+          if (showElev) {
+            const elevY = bottomStatsY - elevHeightEst - (stats.length ? 26 : 0);
+            drawElevAt(elevY, elevHeightEst);
+          }
+        } else if (cfg.layout === 'bottom') {
+          const hdrH = measureHeaderHeight();
+          const totalBlockH =
+            (hasHeader ? hdrH + 18 : 0) +
+            (showElev ? elevHeightEst + 24 : 0) +
+            statsHeightEst;
+          let y = H - padBottom - totalBlockH;
+          if (hasHeader) y = drawHeaderAt(y) + 16;
+          if (showElev) y = drawElevAt(y, elevHeightEst) + 24;
+          if (stats.length) drawStatsAt(y);
+        } else {
+          // 'top'
+          let y = padTop;
+          if (hasHeader) y = drawHeaderAt(y) + 18;
+          if (stats.length) y = drawStatsAt(y) + 18;
+          if (showElev) drawElevAt(y, elevHeightEst);
+        }
+
+        return { W, H, tilesTotal, tilesFailed };
+      },
+
+      drawTrackPolyline(ctx, pts, color, strokeW) {
+        if (!pts || pts.length < 2) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        const tracePath = () => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        };
+
+        // Dark outer casing for crisp contrast
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        ctx.shadowBlur = 10;
+        tracePath();
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.lineWidth = strokeW + 6;
+        ctx.stroke();
+
+        // Vivid inner route stroke
+        ctx.shadowBlur = 0;
+        tracePath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = strokeW;
+        ctx.stroke();
+
+        // Start (green) & Finish (red) markers
+        const drawDot = (pt, fill) => {
+          ctx.beginPath();
+          ctx.arc(pt[0], pt[1], strokeW * 1.15, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(pt[0], pt[1], strokeW * 1.15 + 2.5, 0, Math.PI * 2);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+          ctx.stroke();
+        };
+        drawDot(pts[0], '#16a34a');
+        drawDot(pts[pts.length - 1], '#dc2626');
+        ctx.restore();
+      },
+
+      drawElevationOverlay(ctx, act, x, y, w, h, fontFamily) {
+        const t = act.track;
+        const pts = [];
+        let minE = Infinity, maxE = -Infinity, maxD = 0;
+        const step = Math.max(1, Math.floor(t.ele.length / 400));
+        for (let i = 0; i < t.ele.length; i += step) {
+          const e = t.ele[i];
+          const d = t.dist[i];
+          if (!Number.isFinite(e) || !Number.isFinite(d)) continue;
+          if (e < minE) minE = e;
+          if (e > maxE) maxE = e;
+          if (d > maxD) maxD = d;
+          pts.push([d, e]);
+        }
+        if (pts.length < 2 || maxD <= 0) return;
+
+        const padT = 30;
+        const padB = 30;
+        const plotH = Math.max(40, h - padT - padB);
+        const spanE = Math.max(10, maxE - minE);
+        const toX = (d) => x + (d / maxD) * w;
+        const toY = (e) => y + padT + plotH - ((e - minE) / spanE) * plotH;
+
+        ctx.save();
+        // Filled translucent elevation silhouette
+        ctx.beginPath();
+        ctx.moveTo(toX(pts[0][0]), y + padT + plotH);
+        for (const [d, e] of pts) ctx.lineTo(toX(d), toY(e));
+        ctx.lineTo(toX(pts[pts.length - 1][0]), y + padT + plotH);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, y + padT, 0, y + padT + plotH);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Baseline
+        ctx.beginPath();
+        ctx.moveTo(x, y + padT + plotH);
+        ctx.lineTo(x + w, y + padT + plotH);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Profile line: black outer border + crisp white line
+        const traceProfile = () => {
+          ctx.beginPath();
+          ctx.moveTo(toX(pts[0][0]), toY(pts[0][1]));
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(toX(pts[i][0]), toY(pts[i][1]));
+        };
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        traceProfile();
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        traceProfile();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+
+        // Min / Max elevation & distance labels
+        const lblOpts = {
+          font: `700 21px ${fontFamily}`,
+          fill: '#ffffff',
+          lineWidth: 4.5,
+          shadow: false
+        };
+        this.drawOutlinedText(ctx, `ELEVATION · ${Math.round(minE)}–${Math.round(maxE)} m`, x, y + 20, { ...lblOpts, align: 'left' });
+        this.drawOutlinedText(ctx, Utils.formatDistance(maxD, 1), x + w, y + padT + plotH + 24, { ...lblOpts, align: 'right' });
+        this.drawOutlinedText(ctx, '0 km', x, y + padT + plotH + 24, { ...lblOpts, align: 'left' });
+        ctx.restore();
+      }
+    };
+
+    /* =========================================================================
        9. MAIN APPLICATION CONTROLLER
        ========================================================================= */
     const App = {
@@ -7310,10 +8180,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
       },
 
       /* -------------------- MODALS -------------------- */
-      showModal(title, bodyHtml, footerHtml) {
+      showModal(title, bodyHtml, footerHtml, opts = {}) {
         const root = document.getElementById('modal-root');
         root.innerHTML = `
-          <div class="modal-card">
+          <div class="modal-card${opts.wide ? ' modal-card-wide' : ''}">
             <div class="modal-header">
               <span>${title}</span>
               <button class="btn btn-icon btn-ghost" id="modal-close-x" aria-label="Close">✕</button>
@@ -7328,6 +8198,496 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       closeModal() {
         document.getElementById('modal-root').classList.add('hidden');
+      },
+
+      openExportCardModal(act) {
+        if (!act) return;
+        const hasGps = act.track && act.track.lat && act.track.lat.length > 1;
+        const hasElev = act.track && act.track.ele && act.track.ele.some(v => Number.isFinite(v));
+        const defaultLayer = (this.state.activityBasemap && CardExporter.LAYERS[this.state.activityBasemap])
+          ? this.state.activityBasemap
+          : (this.state.explorerBasemap && CardExporter.LAYERS[this.state.explorerBasemap])
+            ? this.state.explorerBasemap
+            : 'topo';
+
+        const cfg = {
+          format: '9:16',
+          bgType: 'map',
+          mapLayer: defaultLayer,
+          mapGrayscale: false,
+          mapZoomOffset: 0,
+          bgImage: null,
+          bgImageName: '',
+          bgImgGrayscale: false,
+          bgImgZoom: 100,
+          bgImgOffsetX: 0,
+          bgImgOffsetY: 0,
+          bgDim: 0,
+          customTitle: act.title || '',
+          titleFontSize: 64,
+          layout: 'split',
+          showElevOverlay: hasElev,
+          showTrack: true,
+          showTrackOverlay: hasGps,
+          trackColor: 'category',
+          fields: {
+            title: true,
+            startDate: true,
+            startTime: false,
+            category: false,
+            distance: true,
+            duration: true,
+            elevGain: true,
+            elapsedTime: false,
+            elevLoss: false,
+            maxEle: false,
+            avgPace: false,
+            avgSpeed: false,
+            avgHr: false,
+            maxHr: false,
+            avgCadence: false
+          }
+        };
+
+        const layerOptionsHtml = Object.entries(CardExporter.LAYERS)
+          .map(([k, v]) => `<option value="${k}"${k === cfg.mapLayer ? ' selected' : ''}>${v.label}</option>`)
+          .join('');
+
+        const bodyHtml = `
+          <div class="export-card-layout">
+            <div class="export-card-controls">
+              <div class="export-card-section">
+                <div class="export-card-section-title">Format</div>
+                <div class="segmented-control" id="ec-format-seg" style="width:100%;">
+                  <button data-fmt="9:16" class="active" style="flex:1;">Social Media (9:16)</button>
+                  <button data-fmt="16:9" style="flex:1;">Title Card (16:9)</button>
+                </div>
+              </div>
+
+              <div class="export-card-section">
+                <div class="export-card-section-title">Background</div>
+                <div class="segmented-control" id="ec-bg-seg" style="width:100%;">
+                  <button data-bg="map" class="active" style="flex:1;">Map Layer</button>
+                  <button data-bg="image" style="flex:1;">Custom Image</button>
+                </div>
+
+                <div id="ec-bg-map-opts" style="display:flex; flex-direction:column; gap:7px; margin-top:4px;">
+                  <select id="ec-map-layer" class="form-select">${layerOptionsHtml}</select>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:12px; color:var(--text-secondary);">Map Zoom</span>
+                    <div style="display:flex; gap:4px; align-items:center;">
+                      <button type="button" class="btn btn-sm" id="ec-zoom-out" title="Zoom out">−</button>
+                      <button type="button" class="btn btn-sm" id="ec-zoom-reset" title="Reset auto-fit zoom">Auto</button>
+                      <button type="button" class="btn btn-sm" id="ec-zoom-in" title="Zoom in">+</button>
+                    </div>
+                  </div>
+                  <label class="export-check"><input type="checkbox" id="ec-map-gray" /> Grayscale map</label>
+                </div>
+
+                <div id="ec-bg-img-opts" class="hidden" style="display:flex; flex-direction:column; gap:7px; margin-top:4px;">
+                  <div class="export-dropzone" id="ec-img-dropzone">
+                    <div id="ec-img-label">Click or drop an image (JPG, PNG, WebP)</div>
+                  </div>
+                  <input type="file" id="ec-img-input" accept="image/*" class="hidden" />
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:12px; color:var(--text-secondary);">Image Zoom</span>
+                    <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                      <input type="range" id="ec-img-zoom" min="100" max="250" step="5" value="100" style="flex:1;" />
+                      <span id="ec-img-zoom-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">100%</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:12px; color:var(--text-secondary);">Offset X</span>
+                    <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                      <input type="range" id="ec-img-offx" min="-100" max="100" step="2" value="0" style="flex:1;" />
+                      <span id="ec-img-offx-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:12px; color:var(--text-secondary);">Offset Y</span>
+                    <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                      <input type="range" id="ec-img-offy" min="-100" max="100" step="2" value="0" style="flex:1;" />
+                      <span id="ec-img-offy-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <label class="export-check"><input type="checkbox" id="ec-img-gray" /> Grayscale image</label>
+                    <button type="button" class="btn btn-sm" id="ec-img-reset" style="padding:2px 8px; font-size:11.5px;">Reset</button>
+                  </div>
+                  <div style="font-size:11px; color:var(--text-muted);">Tip: drag preview to pan image</div>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Dim Background</span>
+                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                    <input type="range" id="ec-bg-dim" min="0" max="60" step="5" value="0" style="flex:1;" />
+                    <span id="ec-bg-dim-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="export-card-section">
+                <div class="export-card-section-title">Title &amp; Layout</div>
+                <input type="text" id="ec-title-input" class="form-input" value="${Utils.escapeHtml(cfg.customTitle)}" placeholder="Activity title" />
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Title Size</span>
+                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                    <input type="range" id="ec-title-size" min="36" max="110" step="2" value="64" style="flex:1;" />
+                    <span id="ec-title-size-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">64 px</span>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Text Position</span>
+                  <select id="ec-layout" class="form-select" style="width:auto; flex:1;">
+                    <option value="split" selected>Split (Title Top, Stats Bottom)</option>
+                    <option value="bottom">All Bottom</option>
+                    <option value="top">All Top</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="export-card-section">
+                <div class="export-card-section-title">Displayed Data</div>
+                <div class="export-fields-grid">
+                  <label class="export-check"><input type="checkbox" data-field="title" checked /> Title</label>
+                  <label class="export-check"><input type="checkbox" data-field="startDate" checked /> Start Date</label>
+                  <label class="export-check"><input type="checkbox" data-field="duration" checked /> Duration</label>
+                  <label class="export-check"><input type="checkbox" data-field="distance" checked /> Distance</label>
+                  <label class="export-check"><input type="checkbox" data-field="elevGain" checked /> Elev Gain</label>
+                  <label class="export-check"><input type="checkbox" data-field="category" /> Category</label>
+                  <label class="export-check"><input type="checkbox" data-field="startTime" /> Start Time</label>
+                  <label class="export-check"><input type="checkbox" data-field="elapsedTime" /> Elapsed Time</label>
+                  <label class="export-check"><input type="checkbox" data-field="elevLoss" /> Elev Loss</label>
+                  <label class="export-check"><input type="checkbox" data-field="maxEle"${act.maxEle == null ? ' disabled' : ''} /> Max Elev</label>
+                  <label class="export-check"><input type="checkbox" data-field="avgPace"${!act.avgPace ? ' disabled' : ''} /> Avg Pace</label>
+                  <label class="export-check"><input type="checkbox" data-field="avgSpeed"${!act.avgSpeed ? ' disabled' : ''} /> Avg Speed</label>
+                  <label class="export-check"><input type="checkbox" data-field="avgHr"${!act.avgHr ? ' disabled' : ''} /> Avg HR</label>
+                  <label class="export-check"><input type="checkbox" data-field="maxHr"${!act.maxHr ? ' disabled' : ''} /> Max HR</label>
+                  <label class="export-check"><input type="checkbox" data-field="avgCadence"${!act.avgCadence ? ' disabled' : ''} /> Cadence</label>
+                </div>
+              </div>
+
+              <div class="export-card-section">
+                <div class="export-card-section-title">Overlays</div>
+                <label class="export-check" title="${hasElev ? 'Overlay elevation profile chart' : 'No elevation data in this track'}">
+                  <input type="checkbox" id="ec-ov-elev"${hasElev ? ' checked' : ' disabled'} /> Elevation Profile
+                </label>
+                <label class="export-check" id="ec-ov-track-wrap" title="${hasGps ? 'Overlay GPS track' : 'No GPS coordinates in this track'}">
+                  <input type="checkbox" id="ec-ov-track"${hasGps ? ' checked' : ' disabled'} /> <span id="ec-ov-track-label">Show Track on Map</span>
+                </label>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Track Color</span>
+                  <select id="ec-track-color" class="form-select" style="width:auto; flex:1;">
+                    <option value="category" selected>Activity Category Color</option>
+                    <option value="#ffffff">White</option>
+                    <option value="#facc15">Bright Yellow</option>
+                    <option value="#ff3b5c">Vivid Red</option>
+                    <option value="#22d3ee">Cyan</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="export-card-stage">
+              <div class="export-card-canvas-wrap">
+                <canvas id="ec-preview-canvas" class="export-card-canvas"></canvas>
+              </div>
+              <div class="export-card-status" id="ec-status">Rendering preview…</div>
+            </div>
+          </div>
+        `;
+
+        const footerHtml = `
+          <button class="btn" id="ec-close">Close</button>
+          <button class="btn" id="ec-dl-jpg">Download JPG</button>
+          <button class="btn btn-primary" id="ec-dl-png">Download PNG</button>
+        `;
+
+        this.showModal('Export Overview Card', bodyHtml, footerHtml, { wide: true });
+
+        const canvas = document.getElementById('ec-preview-canvas');
+        const statusEl = document.getElementById('ec-status');
+        let renderSeq = 0;
+
+        const scheduleRender = async () => {
+          const seq = ++renderSeq;
+          statusEl.textContent = cfg.bgType === 'map' ? 'Loading map tiles & rendering…' : 'Rendering…';
+          try {
+            const res = await CardExporter.render(canvas, act, cfg);
+            if (seq !== renderSeq) return;
+            const dimLabel = `${res.W} × ${res.H} px (${cfg.format})`;
+            if (cfg.bgType === 'map' && res.tilesFailed > 0) {
+              statusEl.innerHTML = `<span>${dimLabel}</span> · <span style="color:#fbbf24;">${res.tilesFailed}/${res.tilesTotal} tiles unavailable (CORS/offline) — Esri &amp; CARTO layers work best for export</span>`;
+            } else {
+              statusEl.textContent = dimLabel;
+            }
+          } catch (err) {
+            if (seq !== renderSeq) return;
+            statusEl.textContent = 'Preview error: ' + err.message;
+          }
+        };
+
+        const syncBgUi = () => {
+          const isMap = cfg.bgType === 'map';
+          document.getElementById('ec-bg-map-opts').classList.toggle('hidden', !isMap);
+          document.getElementById('ec-bg-img-opts').classList.toggle('hidden', isMap);
+          const trackCb = document.getElementById('ec-ov-track');
+          const trackLbl = document.getElementById('ec-ov-track-label');
+          if (isMap) {
+            trackLbl.textContent = 'Show Track on Map';
+            trackCb.checked = cfg.showTrack && hasGps;
+          } else {
+            trackLbl.textContent = 'Track Overlay';
+            trackCb.checked = cfg.showTrackOverlay && hasGps;
+          }
+          canvas.style.cursor = (!isMap && cfg.bgImage) ? 'grab' : 'default';
+        };
+
+        // Format toggle
+        document.querySelectorAll('#ec-format-seg button').forEach(btn => {
+          btn.onclick = () => {
+            cfg.format = btn.dataset.fmt;
+            document.querySelectorAll('#ec-format-seg button').forEach(b => b.classList.toggle('active', b === btn));
+            scheduleRender();
+          };
+        });
+
+        // Background mode toggle
+        document.querySelectorAll('#ec-bg-seg button').forEach(btn => {
+          btn.onclick = () => {
+            cfg.bgType = btn.dataset.bg;
+            document.querySelectorAll('#ec-bg-seg button').forEach(b => b.classList.toggle('active', b === btn));
+            syncBgUi();
+            scheduleRender();
+          };
+        });
+
+        // Map controls
+        document.getElementById('ec-map-layer').onchange = (e) => {
+          cfg.mapLayer = e.target.value;
+          scheduleRender();
+        };
+        document.getElementById('ec-map-gray').onchange = (e) => {
+          cfg.mapGrayscale = e.target.checked;
+          scheduleRender();
+        };
+        document.getElementById('ec-zoom-in').onclick = () => {
+          cfg.mapZoomOffset = Math.min(2, cfg.mapZoomOffset + 1);
+          scheduleRender();
+        };
+        document.getElementById('ec-zoom-out').onclick = () => {
+          cfg.mapZoomOffset = Math.max(-2, cfg.mapZoomOffset - 1);
+          scheduleRender();
+        };
+        document.getElementById('ec-zoom-reset').onclick = () => {
+          cfg.mapZoomOffset = 0;
+          scheduleRender();
+        };
+
+        // Custom Image picker + drag & drop
+        const imgInput = document.getElementById('ec-img-input');
+        const dropzone = document.getElementById('ec-img-dropzone');
+        const imgLabel = document.getElementById('ec-img-label');
+        const imgZoomEl = document.getElementById('ec-img-zoom');
+        const imgZoomVal = document.getElementById('ec-img-zoom-val');
+        const imgOffXEl = document.getElementById('ec-img-offx');
+        const imgOffXVal = document.getElementById('ec-img-offx-val');
+        const imgOffYEl = document.getElementById('ec-img-offy');
+        const imgOffYVal = document.getElementById('ec-img-offy-val');
+
+        const syncImgTransformUi = () => {
+          imgZoomEl.value = String(cfg.bgImgZoom);
+          imgZoomVal.textContent = `${cfg.bgImgZoom}%`;
+          imgOffXEl.value = String(Math.round(cfg.bgImgOffsetX));
+          imgOffXVal.textContent = `${Math.round(cfg.bgImgOffsetX)}%`;
+          imgOffYEl.value = String(Math.round(cfg.bgImgOffsetY));
+          imgOffYVal.textContent = `${Math.round(cfg.bgImgOffsetY)}%`;
+          canvas.style.cursor = (cfg.bgType === 'image' && cfg.bgImage) ? 'grab' : 'default';
+        };
+
+        const loadUserImageFile = (file) => {
+          if (!file || !file.type.startsWith('image/')) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              cfg.bgImage = img;
+              cfg.bgImageName = file.name;
+              cfg.bgImgZoom = 100;
+              cfg.bgImgOffsetX = 0;
+              cfg.bgImgOffsetY = 0;
+              imgLabel.textContent = `${file.name} (${img.naturalWidth}×${img.naturalHeight})`;
+              syncImgTransformUi();
+              scheduleRender();
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        };
+        dropzone.onclick = () => imgInput.click();
+        imgInput.onchange = (e) => {
+          if (e.target.files && e.target.files[0]) loadUserImageFile(e.target.files[0]);
+        };
+        dropzone.ondragover = (e) => { e.preventDefault(); dropzone.style.borderColor = 'var(--accent)'; };
+        dropzone.ondragleave = () => { dropzone.style.borderColor = ''; };
+        dropzone.ondrop = (e) => {
+          e.preventDefault();
+          dropzone.style.borderColor = '';
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) loadUserImageFile(e.dataTransfer.files[0]);
+        };
+
+        imgZoomEl.oninput = (e) => {
+          cfg.bgImgZoom = Number(e.target.value) || 100;
+          imgZoomVal.textContent = `${cfg.bgImgZoom}%`;
+          scheduleRender();
+        };
+        imgOffXEl.oninput = (e) => {
+          cfg.bgImgOffsetX = Number(e.target.value) || 0;
+          imgOffXVal.textContent = `${cfg.bgImgOffsetX}%`;
+          scheduleRender();
+        };
+        imgOffYEl.oninput = (e) => {
+          cfg.bgImgOffsetY = Number(e.target.value) || 0;
+          imgOffYVal.textContent = `${cfg.bgImgOffsetY}%`;
+          scheduleRender();
+        };
+        document.getElementById('ec-img-gray').onchange = (e) => {
+          cfg.bgImgGrayscale = e.target.checked;
+          scheduleRender();
+        };
+        document.getElementById('ec-img-reset').onclick = () => {
+          cfg.bgImgZoom = 100;
+          cfg.bgImgOffsetX = 0;
+          cfg.bgImgOffsetY = 0;
+          syncImgTransformUi();
+          scheduleRender();
+        };
+
+        // Direct drag-to-pan on preview canvas when Custom Image is active
+        let dragState = null;
+        canvas.onmousedown = (e) => {
+          if (cfg.bgType !== 'image' || !cfg.bgImage) return;
+          dragState = {
+            startX: e.clientX,
+            startY: e.clientY,
+            origOffX: cfg.bgImgOffsetX,
+            origOffY: cfg.bgImgOffsetY
+          };
+          canvas.style.cursor = 'grabbing';
+        };
+        window.addEventListener('mousemove', (e) => {
+          if (!dragState) return;
+          if (!document.getElementById('ec-preview-canvas')) { dragState = null; return; }
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const img = cfg.bgImage;
+          const W = canvas.width;
+          const H = canvas.height;
+          const zoomFactor = Math.max(1, (Number(cfg.bgImgZoom) || 100) / 100);
+          const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight) * zoomFactor;
+          const slackX = Math.max(0, (img.naturalWidth * scale - W) / 2);
+          const slackY = Math.max(0, (img.naturalHeight * scale - H) / 2);
+          const dxCanvas = (e.clientX - dragState.startX) * (W / rect.width);
+          const dyCanvas = (e.clientY - dragState.startY) * (H / rect.height);
+          if (slackX > 1) {
+            cfg.bgImgOffsetX = Math.max(-100, Math.min(100, dragState.origOffX + (dxCanvas / slackX) * 100));
+          }
+          if (slackY > 1) {
+            cfg.bgImgOffsetY = Math.max(-100, Math.min(100, dragState.origOffY + (dyCanvas / slackY) * 100));
+          }
+          syncImgTransformUi();
+          canvas.style.cursor = 'grabbing';
+          scheduleRender();
+        });
+        window.addEventListener('mouseup', () => {
+          if (!dragState) return;
+          dragState = null;
+          if (document.getElementById('ec-preview-canvas')) {
+            canvas.style.cursor = (cfg.bgType === 'image' && cfg.bgImage) ? 'grab' : 'default';
+          }
+        });
+
+        // Dim slider
+        document.getElementById('ec-bg-dim').oninput = (e) => {
+          cfg.bgDim = Number(e.target.value) || 0;
+          document.getElementById('ec-bg-dim-val').textContent = `${cfg.bgDim}%`;
+          scheduleRender();
+        };
+
+        // Title & layout
+        document.getElementById('ec-title-input').oninput = (e) => {
+          cfg.customTitle = e.target.value;
+          scheduleRender();
+        };
+        document.getElementById('ec-title-size').oninput = (e) => {
+          cfg.titleFontSize = Number(e.target.value) || 64;
+          document.getElementById('ec-title-size-val').textContent = `${cfg.titleFontSize} px`;
+          scheduleRender();
+        };
+        document.getElementById('ec-layout').onchange = (e) => {
+          cfg.layout = e.target.value;
+          scheduleRender();
+        };
+
+        // Field checkboxes
+        document.querySelectorAll('.export-fields-grid input[data-field]').forEach(cb => {
+          cb.onchange = () => {
+            cfg.fields[cb.dataset.field] = cb.checked;
+            scheduleRender();
+          };
+        });
+
+        // Overlay checkboxes
+        document.getElementById('ec-ov-elev').onchange = (e) => {
+          cfg.showElevOverlay = e.target.checked;
+          scheduleRender();
+        };
+        document.getElementById('ec-ov-track').onchange = (e) => {
+          if (cfg.bgType === 'map') cfg.showTrack = e.target.checked;
+          else cfg.showTrackOverlay = e.target.checked;
+          scheduleRender();
+        };
+        document.getElementById('ec-track-color').onchange = (e) => {
+          cfg.trackColor = e.target.value;
+          scheduleRender();
+        };
+
+        // Download helper
+        const downloadCard = (mime, ext) => {
+          const baseSlug = (cfg.customTitle || act.title || 'activity')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 48) || 'activity';
+          const fmtSlug = cfg.format === '9:16' ? '9x16' : '16x9';
+          const filename = `${baseSlug}_${fmtSlug}.${ext}`;
+          try {
+            canvas.toBlob((blob) => {
+              if (!blob) {
+                this.toast('Export failed: canvas could not be encoded.');
+                return;
+              }
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = filename;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              this.toast(`Exported ${filename}`);
+            }, mime, ext === 'jpg' ? 0.94 : undefined);
+          } catch (err) {
+            this.toast('Export blocked by browser security (CORS). Try Esri or CARTO map layers or a custom image.');
+          }
+        };
+
+        document.getElementById('ec-dl-png').onclick = () => downloadCard('image/png', 'png');
+        document.getElementById('ec-dl-jpg').onclick = () => downloadCard('image/jpeg', 'jpg');
+        document.getElementById('ec-close').onclick = () => this.closeModal();
+
+        syncBgUi();
+        scheduleRender();
       },
 
       openNewPointModal(lat = '', lon = '') {
@@ -8378,6 +9738,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
           await Storage.put('activities', act);
           this.renderActivityDetail();
           this.toast('Restored original elevation profile');
+        };
+
+        // Export Social Media / Title Card
+        document.getElementById('btn-act-export-card').onclick = () => {
+          const act = this.getSelectedActivity();
+          if (!act) return;
+          this.openExportCardModal(act);
         };
 
         // Activity Add Point flow
