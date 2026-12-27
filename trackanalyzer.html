@@ -5425,13 +5425,24 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return;
         }
 
-        // Fast pre-parse skip: avoid reading/parsing files that are already cached or previously deleted
+        // Fast pre-parse index of already-cached activities
         const knownPathSize = new Set();
         const knownPathNoSize = new Set();
+        const keptByNameSize = new Map(); // "fileName|fileSize" -> activity (if unique)
+        const keptByNameNoSize = new Map();
+        const keptNameSizeSet = new Set();
+
         for (const a of this.state.activities) {
           if (a.relativePath) {
             if (a.fileSize != null) knownPathSize.add(`${a.relativePath}|${a.fileSize}`);
             else knownPathNoSize.add(a.relativePath);
+          }
+          if (a.fileName && a.fileSize != null) {
+            const ns = `${a.fileName}|${a.fileSize}`;
+            keptNameSizeSet.add(ns);
+            keptByNameSize.set(ns, keptByNameSize.has(ns) ? null : a);
+          } else if (a.fileName && a.fileSize == null) {
+            keptByNameNoSize.set(a.fileName, keptByNameNoSize.has(a.fileName) ? null : a);
           }
         }
         const stripRoot = (p) => this.stripRootPath(p);
@@ -5444,7 +5455,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
             deletedPathSet.add(d.relativePath);
             deletedSubPathSet.add(stripRoot(d.relativePath));
           }
-          if (d.fileName && d.fileSize != null) deletedNameSizeSet.add(`${d.fileName}|${d.fileSize}`);
+          // Only match deleted files by name+size if no currently-kept activity has that same name+size
+          if (d.fileName && d.fileSize != null) {
+            const ns = `${d.fileName}|${d.fileSize}`;
+            if (!keptNameSizeSet.has(ns)) deletedNameSizeSet.add(ns);
+          }
         }
 
         // If a sidecar state file with keptFiles was loaded, build fast kept lookup sets
@@ -5471,23 +5486,52 @@ svg.leaflet-image-layer.leaflet-interactive path {
             keptNameSizes.has(`${entry.file.name}|${entry.file.size}`) || keptNames.has(entry.file.name);
         };
 
+        // Pre-scan all present paths so we know whether an activity's old path still exists on disk
+        const scannedPaths = new Set(supported.map(e => e.relativePath || e.file.name));
+
         const toParse = [];
+        const movedBatch = [];
         let skippedDup = 0;
         let skippedDeleted = 0;
+        let movedUpdated = 0;
+
         for (const entry of supported) {
           const rel = entry.relativePath || entry.file.name;
           const sub = stripRoot(rel);
-          const inDeleted = deletedPathSet.has(rel) || (sub && deletedSubPathSet.has(sub)) || deletedNameSizeSet.has(`${entry.file.name}|${entry.file.size}`);
-          // Also skip files that existed before stateExportTs and were intentionally excluded from keptFiles
+          const ns = `${entry.file.name}|${entry.file.size}`;
+
+          // 1. Exact path already cached -> instant skip
+          if (knownPathSize.has(ns.replace(entry.file.name, rel)) || knownPathSize.has(`${rel}|${entry.file.size}`) || knownPathNoSize.has(rel)) {
+            skippedDup++;
+            continue;
+          }
+
+          // 2. Instant move detection: file matches a kept activity whose old path is no longer present
+          const movedAct = keptByNameSize.get(ns) || keptByNameNoSize.get(entry.file.name);
+          if (movedAct && movedAct.relativePath !== rel && !scannedPaths.has(movedAct.relativePath)) {
+            movedAct.relativePath = rel;
+            movedAct.fileName = entry.file.name;
+            movedAct.fileSize = entry.file.size;
+            movedAct.lastModified = entry.file.lastModified;
+            movedBatch.push(movedAct);
+            knownPathSize.add(`${rel}|${entry.file.size}`);
+            movedUpdated++;
+            continue;
+          }
+
+          // 3. Previously deleted / excluded file check
+          const inDeleted = deletedPathSet.has(rel) || (sub && deletedSubPathSet.has(sub)) || deletedNameSizeSet.has(ns);
           const excludedByKept = keptPaths && !isEntryInKept(entry) &&
             stateExportTs > 0 && Number.isFinite(entry.file.lastModified) && entry.file.lastModified <= stateExportTs;
           if (inDeleted || excludedByKept) {
             skippedDeleted++;
-          } else if (knownPathSize.has(`${rel}|${entry.file.size}`) || knownPathNoSize.has(rel)) {
-            skippedDup++;
           } else {
             toParse.push(entry);
           }
+        }
+
+        if (movedBatch.length) {
+          await Storage.putMany('activities', movedBatch);
         }
 
         // Prioritize files explicitly in keptFiles so the preferred copy wins any duplicate group
@@ -5496,7 +5540,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
 
         if (!toParse.length) {
-          const msgParts = ['Library is up to date'];
+          if (movedUpdated || loadedStateFile) {
+            this.updateBadges();
+            this.renderLibrary();
+            if (this.state.activeView === 'activity') this.renderActivityDetail();
+            if (this.state.activeView === 'files') this.renderFilesView();
+            if (this.state.activeView === 'map') this.refreshExplorerLayers(false);
+          }
+          const msgParts = movedUpdated ? [`Updated ${movedUpdated} moved file path${movedUpdated === 1 ? '' : 's'}`] : ['Library is up to date'];
           if (loadedStateFile) msgParts.push('state file applied');
           if (skippedDup) msgParts.push(`${skippedDup} existing skipped`);
           if (skippedDeleted) msgParts.push(`${skippedDeleted} deleted skipped`);
@@ -5513,7 +5564,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.state.importCancelled = false;
         banner.classList.remove('hidden');
 
-        let added = 0, failed = 0, restoredEdits = 0, movedUpdated = 0;
+        let added = 0, failed = 0, restoredEdits = 0;
         const batch = [];
 
         for (let i = 0; i < toParse.length; i++) {
@@ -5548,7 +5599,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
             if (existingByKey.has(cKey)) {
               const existing = existingByKey.get(cKey);
               const newRel = relativePath || file.name;
-              const sameFile = existing.fileName === file.name || (existing.fileSize != null && existing.fileSize === file.size);
+              const oldMissing = !scannedPaths.has(existing.relativePath);
+              const sameFile = existing.fileName === file.name || (existing.fileSize != null && existing.fileSize === file.size) || oldMissing;
               if (sameFile && existing.relativePath !== newRel) {
                 existing.relativePath = newRel;
                 existing.fileName = file.name;
@@ -5587,6 +5639,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         banner.classList.add('hidden');
         this.updateBadges();
         this.renderLibrary();
+        if (this.state.activeView === 'activity') this.renderActivityDetail();
         if (this.state.activeView === 'map') this.refreshExplorerLayers(false);
         if (this.state.activeView === 'files') this.renderFilesView();
 
