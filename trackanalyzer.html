@@ -1029,6 +1029,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
     .cat-other { background: var(--cat-other-bg); color: var(--cat-other); }
     .cat-other .cat-dot { background: var(--cat-other); }
 
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-unique { background: var(--bg-subtle); color: var(--text-muted); }
+    .status-dup { background: var(--danger-soft); color: var(--danger); }
+    .status-keep { background: var(--accent-soft); color: var(--accent); }
+    tr.dup-group-row td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+    tr.dup-keep-row td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+    .nav-badge.has-dups { background: var(--danger-soft); color: var(--danger); }
+
     /* Import Progress Banner */
     .import-banner {
       background: var(--bg-surface);
@@ -2045,6 +2062,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <button class="nav-tab" data-view="segments" id="tab-segments">
           Segments <span class="nav-badge" id="badge-segments">0</span>
         </button>
+        <button class="nav-tab" data-view="files" id="tab-files">
+          Files <span class="nav-badge" id="badge-files">0</span>
+        </button>
       </nav>
 
       <div class="header-actions">
@@ -2447,6 +2467,59 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <div class="master-list" id="segments-master-list"></div>
           </div>
           <div id="segment-detail-pane"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 6: FILES & DUPLICATES ==================== -->
+      <section id="view-files" class="view-container hidden">
+        <div class="kpi-strip" id="files-kpis"></div>
+
+        <div class="panel filter-panel">
+          <div class="filter-top-row">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div class="segmented-control" id="files-filter-mode">
+                <button data-fmode="all" class="active">All Files</button>
+                <button data-fmode="dups">Duplicates Only</button>
+              </div>
+              <div class="search-box" style="min-width:220px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="files-search" placeholder="Search filename, path or title…" />
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btn-files-select-dups" title="Check all extra duplicate files while keeping 1 best copy per group">Select Extra Duplicates</button>
+              <button class="btn btn-sm btn-primary" id="btn-files-dedup-auto" title="Automatically keep 1 best copy per duplicate group (prefers FIT over GPX) and remove all extra duplicates">Keep 1 Per Duplicate Group</button>
+              <button class="btn btn-sm btn-danger" id="btn-files-delete-selected" disabled>Delete Selected (0)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="overflow:hidden;">
+          <div class="panel-header" style="padding:10px 14px; margin-bottom:0; border-bottom:1px solid var(--border-hairline);">
+            <div class="panel-title">
+              Imported Files <span class="mono" style="color:var(--text-muted); font-weight:500;" id="files-count-label"></span>
+            </div>
+            <span style="font-size:12px; color:var(--text-muted);">Duplicates are matched by start time, distance &amp; start coordinates (ignoring filename)</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="files-table">
+              <thead>
+                <tr>
+                  <th style="width:36px; cursor:default;"><input type="checkbox" id="files-check-all" aria-label="Select all visible files" /></th>
+                  <th>Status</th>
+                  <th>File &amp; Path</th>
+                  <th>Format</th>
+                  <th class="num">Size</th>
+                  <th>Activity</th>
+                  <th>Start Date &amp; Time</th>
+                  <th class="num">Distance</th>
+                  <th class="num">Points</th>
+                  <th style="width:74px; cursor:default;"></th>
+                </tr>
+              </thead>
+              <tbody id="files-tbody"></tbody>
+            </table>
+          </div>
         </div>
       </section>
     </main>
@@ -3177,9 +3250,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const track = Utils.decimateTrack(rawTrack, 1600);
         const bbox = Utils.computeBBox(track.lat, track.lon);
 
-        return {
+        const actObj = {
           id: Utils.uid('act'),
-          fingerprint: `${fileName}|${totalDistance.toFixed(0)}|${startTime}`,
+          fingerprint: '',
           title,
           fileName,
           relativePath: relativePath || fileName,
@@ -3206,6 +3279,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
           bbox,
           track
         };
+        actObj.fingerprint = this.contentKey(actObj);
+        return actObj;
+      },
+
+      // Filename- and format-independent content fingerprint for duplicate detection
+      contentKey(act) {
+        const startBucket = Math.round((act.startTime || 0) / 10000); // 10s bucket
+        const distBucket = Math.round((act.distance || 0) / 25);      // 25m bucket
+        const lat0 = act.track && act.track.lat && act.track.lat.length ? act.track.lat[0] : 0;
+        const lon0 = act.track && act.track.lon && act.track.lon.length ? act.track.lon[0] : 0;
+        return `${startBucket}|${distBucket}|${Number(lat0).toFixed(3)}|${Number(lon0).toFixed(3)}`;
       },
 
       computeSplits(dist, ele, time, hr) {
@@ -3543,6 +3627,18 @@ svg.leaflet-image-layer.leaflet-interactive path {
         return new Promise((resolve, reject) => {
           const tx = db.transaction(storeName, 'readwrite');
           tx.objectStore(storeName).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      },
+
+      async deleteMany(storeName, ids) {
+        if (!ids || !ids.length) return;
+        const db = await this.open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          for (const id of ids) store.delete(id);
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
         });
@@ -4470,6 +4566,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         segmentRangeIdx: [0, 0],
         explorerDropPointMode: false,
         explorerLayers: { tracks: true, heatmap: false, points: true, segments: true },
+        filesFilterMode: 'all',
+        filesSearch: '',
+        filesSelectedIds: new Set(),
         importCancelled: false
       },
 
@@ -4596,10 +4695,56 @@ svg.leaflet-image-layer.leaflet-interactive path {
         setTimeout(() => { el.remove(); }, 3400);
       },
 
+      getDuplicateAnalysis() {
+        const groupsMap = new Map();
+        for (const act of this.state.activities) {
+          const key = Analytics.contentKey(act);
+          if (!groupsMap.has(key)) groupsMap.set(key, []);
+          groupsMap.get(key).push(act);
+        }
+
+        const scoreKeep = (a) => {
+          let s = 0;
+          if ((a.format || '').toUpperCase() === 'FIT') s += 100;
+          if (a.avgHr) s += 20;
+          if (a.avgCadence) s += 10;
+          if (a.laps && a.laps.length) s += 10;
+          s += (a.track && a.track.lat ? a.track.lat.length : 0) / 10000;
+          return s;
+        };
+
+        const byActId = new Map();
+        let dupGroupCount = 0;
+        let extraCount = 0;
+        const extraIds = [];
+
+        for (const [key, list] of groupsMap.entries()) {
+          if (list.length > 1) {
+            dupGroupCount++;
+            const ranked = [...list].sort((a, b) => scoreKeep(b) - scoreKeep(a));
+            const keepId = ranked[0].id;
+            for (const act of list) {
+              const isKeep = act.id === keepId;
+              if (!isKeep) { extraCount++; extraIds.push(act.id); }
+              byActId.set(act.id, { key, groupNum: dupGroupCount, groupSize: list.length, isDup: true, isKeep, isExtra: !isKeep });
+            }
+          } else {
+            byActId.set(list[0].id, { key, groupNum: 0, groupSize: 1, isDup: false, isKeep: true, isExtra: false });
+          }
+        }
+        return { dupGroupCount, extraCount, extraIds, byActId, uniqueCount: groupsMap.size };
+      },
+
       updateBadges() {
         document.getElementById('badge-library').textContent = this.state.activities.length;
         document.getElementById('badge-points').textContent = this.state.points.length;
         document.getElementById('badge-segments').textContent = this.state.segments.length;
+        const filesBadge = document.getElementById('badge-files');
+        if (filesBadge) {
+          const { extraCount } = this.getDuplicateAnalysis();
+          filesBadge.textContent = extraCount > 0 ? `${this.state.activities.length} · ${extraCount} dup` : String(this.state.activities.length);
+          filesBadge.classList.toggle('has-dups', extraCount > 0);
+        }
       },
 
       switchView(viewName) {
@@ -4608,7 +4753,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
         this.state.activeView = viewName;
         window.scrollTo(0, 0);
-        ['library', 'activity', 'map', 'points', 'segments'].forEach(v => {
+        ['library', 'activity', 'map', 'points', 'segments', 'files'].forEach(v => {
           document.getElementById('view-' + v).classList.toggle('hidden', v !== viewName);
         });
         document.querySelectorAll('.nav-tab').forEach(btn => {
@@ -4619,6 +4764,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         else if (viewName === 'map') this.renderMapExplorer();
         else if (viewName === 'points') this.renderPointsView();
         else if (viewName === 'segments') this.renderSegmentsView();
+        else if (viewName === 'files') this.renderFilesView();
         else if (viewName === 'activity') this.renderActivityDetail();
       },
 
@@ -4724,7 +4870,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return;
         }
 
-        const existingFingerprints = new Set(this.state.activities.map(a => a.fingerprint));
+        const existingFingerprints = new Set(this.state.activities.map(a => Analytics.contentKey(a)));
         const banner = document.getElementById('import-banner');
         const statusTxt = document.getElementById('import-status-text');
         const fill = document.getElementById('import-progress-fill');
@@ -4764,10 +4910,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
             act.fileSize = file.size;
             act.lastModified = file.lastModified;
 
-            if (existingFingerprints.has(act.fingerprint)) {
+            const cKey = Analytics.contentKey(act);
+            if (existingFingerprints.has(cKey)) {
               skippedDup++;
             } else {
-              existingFingerprints.add(act.fingerprint);
+              existingFingerprints.add(cKey);
               batch.push(act);
               this.state.activities.push(act);
               added++;
@@ -4790,6 +4937,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.updateBadges();
         this.renderLibrary();
         if (this.state.activeView === 'map') this.refreshExplorerLayers(false);
+        if (this.state.activeView === 'files') this.renderFilesView();
 
         const parts = [`Imported ${added} new activit${added === 1 ? 'y' : 'ies'}`];
         if (skippedDup) parts.push(`${skippedDup} already imported skipped`);
@@ -5906,6 +6054,133 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
       },
 
+      /* -------------------- VIEW 6: FILES & DUPLICATES -------------------- */
+      renderFilesView() {
+        const analysis = this.getDuplicateAnalysis();
+        const total = this.state.activities.length;
+        // Prune stale selected IDs
+        const validIds = new Set(this.state.activities.map(a => a.id));
+        for (const id of [...this.state.filesSelectedIds]) {
+          if (!validIds.has(id)) this.state.filesSelectedIds.delete(id);
+        }
+
+        document.getElementById('files-kpis').innerHTML = `
+          <div class="kpi-card">
+            <div class="kpi-label">Imported Files</div>
+            <div class="kpi-value">${total}</div>
+            <div class="kpi-sub">Cached in IndexedDB</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Unique Activities</div>
+            <div class="kpi-value">${analysis.uniqueCount}</div>
+            <div class="kpi-sub">By start time, distance &amp; location</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Duplicate Groups</div>
+            <div class="kpi-value" style="${analysis.dupGroupCount ? 'color:var(--danger);' : ''}">${analysis.dupGroupCount}</div>
+            <div class="kpi-sub">${analysis.dupGroupCount ? 'Activities with multiple files' : 'No duplicates detected'}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Extra Duplicate Files</div>
+            <div class="kpi-value" style="${analysis.extraCount ? 'color:var(--danger);' : ''}">${analysis.extraCount}</div>
+            <div class="kpi-sub">${analysis.extraCount ? 'Safe to remove while keeping 1 copy' : 'Library is clean'}</div>
+          </div>
+        `;
+
+        // Filter & sort (duplicate groups first, grouped together)
+        const q = (this.state.filesSearch || '').trim().toLowerCase();
+        const mode = this.state.filesFilterMode;
+        const rows = this.state.activities
+          .map(act => ({ act, info: analysis.byActId.get(act.id) }))
+          .filter(({ act, info }) => {
+            if (mode === 'dups' && !info.isDup) return false;
+            if (q) {
+              const hay = `${act.fileName || ''} ${act.relativePath || ''} ${act.title || ''}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            if (a.info.isDup !== b.info.isDup) return a.info.isDup ? -1 : 1;
+            if (a.info.isDup && b.info.isDup) {
+              if (a.info.groupNum !== b.info.groupNum) return a.info.groupNum - b.info.groupNum;
+              if (a.info.isKeep !== b.info.isKeep) return a.info.isKeep ? -1 : 1;
+            }
+            return (b.act.startTime || 0) - (a.act.startTime || 0);
+          });
+
+        document.getElementById('files-count-label').textContent = `(${rows.length} of ${total})`;
+        document.getElementById('btn-files-select-dups').disabled = analysis.extraCount === 0;
+        document.getElementById('btn-files-dedup-auto').disabled = analysis.extraCount === 0;
+        this.updateFilesSelectionUI(rows);
+
+        const tbody = document.getElementById('files-tbody');
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:28px; color:var(--text-muted);">${mode === 'dups' ? 'No duplicate files found.' : 'No imported files yet.'}</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.map(({ act, info }) => {
+          const checked = this.state.filesSelectedIds.has(act.id) ? 'checked' : '';
+          const rowCls = info.isDup ? (info.isKeep ? 'dup-keep-row' : 'dup-group-row') : '';
+          const statusHtml = !info.isDup
+            ? '<span class="status-pill status-unique">Unique</span>'
+            : (info.isKeep
+              ? `<span class="status-pill status-keep" title="Recommended copy to keep in duplicate group #${info.groupNum}">Group #${info.groupNum} · Keep</span>`
+              : `<span class="status-pill status-dup" title="Duplicate copy in group #${info.groupNum} (${info.groupSize} total)">Group #${info.groupNum} · Duplicate</span>`);
+          const sizeStr = act.fileSize != null ? (act.fileSize >= 1048576 ? (act.fileSize / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(act.fileSize / 1024)) + ' KB') : '—';
+          return `
+            <tr class="${rowCls}" data-file-row="${act.id}" style="cursor:default;">
+              <td><input type="checkbox" class="file-row-check" data-check-id="${act.id}" ${checked} aria-label="Select ${Utils.escapeHtml(act.fileName)}" /></td>
+              <td>${statusHtml}</td>
+              <td>
+                <div class="activity-title-cell mono" style="font-size:12.5px;" title="${Utils.escapeHtml(act.fileName)}">${Utils.escapeHtml(act.fileName)}</div>
+                <div class="activity-subpath mono" title="${Utils.escapeHtml(act.relativePath)}">${Utils.escapeHtml(act.relativePath)}</div>
+              </td>
+              <td class="mono">${Utils.escapeHtml(act.format || '—')}</td>
+              <td class="num mono">${sizeStr}</td>
+              <td>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  ${Utils.catBadgeHtml(act.type)}
+                  <a href="#" data-open-file-act="${act.id}" style="color:var(--text-primary); font-weight:600; text-decoration:none; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="Open activity">${Utils.escapeHtml(act.title)}</a>
+                </div>
+              </td>
+              <td class="mono">${Utils.formatDateTime(act.startTime)}</td>
+              <td class="num mono">${Utils.formatDistance(act.distance)}</td>
+              <td class="num mono">${act.track && act.track.lat ? act.track.lat.length.toLocaleString() : '—'}</td>
+              <td style="text-align:right;">
+                <button class="btn btn-sm btn-danger" data-del-file-id="${act.id}" title="Remove this file from library">Remove</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      },
+
+      updateFilesSelectionUI(visibleRows) {
+        const selCount = this.state.filesSelectedIds.size;
+        const delBtn = document.getElementById('btn-files-delete-selected');
+        if (delBtn) {
+          delBtn.textContent = `Delete Selected (${selCount})`;
+          delBtn.disabled = selCount === 0;
+        }
+        const checkAll = document.getElementById('files-check-all');
+        if (checkAll && visibleRows) {
+          checkAll.checked = visibleRows.length > 0 && visibleRows.every(r => this.state.filesSelectedIds.has(r.act.id));
+        }
+      },
+
+      async deleteFilesByIds(ids) {
+        if (!ids || !ids.length) return;
+        const idSet = new Set(ids);
+        this.state.activities = this.state.activities.filter(a => !idSet.has(a.id));
+        for (const id of ids) this.state.filesSelectedIds.delete(id);
+        await Storage.deleteMany('activities', ids);
+        this.updateBadges();
+        this.renderFilesView();
+        if (this.maps.explorer) this.refreshExplorerLayers(false);
+        this.toast(`Removed ${ids.length} file${ids.length === 1 ? '' : 's'} from library`);
+      },
+
       /* -------------------- MODALS -------------------- */
       showModal(title, bodyHtml, footerHtml) {
         const root = document.getElementById('modal-root');
@@ -6040,8 +6315,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       async loadDemoData() {
         const demo = DemoGenerator.generate();
-        const existingFp = new Set(this.state.activities.map(a => a.fingerprint));
-        const newActs = demo.activities.filter(a => !existingFp.has(a.fingerprint));
+        const existingFp = new Set(this.state.activities.map(a => Analytics.contentKey(a)));
+        const newActs = demo.activities.filter(a => !existingFp.has(Analytics.contentKey(a)));
         this.state.activities.push(...newActs);
         this.state.points.push(...demo.points);
         this.state.segments.push(...demo.segments);
@@ -6570,6 +6845,76 @@ svg.leaflet-image-layer.leaflet-interactive path {
           );
           document.getElementById('m-help-ok').onclick = () => this.closeModal();
         };
+
+        // Files & Duplicates view controls
+        document.getElementById('files-filter-mode').onclick = (e) => {
+          const btn = e.target.closest('button[data-fmode]');
+          if (!btn) return;
+          this.state.filesFilterMode = btn.dataset.fmode;
+          document.querySelectorAll('#files-filter-mode button').forEach(b => {
+            b.classList.toggle('active', b.dataset.fmode === this.state.filesFilterMode);
+          });
+          this.renderFilesView();
+        };
+        document.getElementById('files-search').addEventListener('input', (e) => {
+          this.state.filesSearch = e.target.value;
+          this.renderFilesView();
+        });
+        document.getElementById('files-check-all').onchange = (e) => {
+          const checks = document.querySelectorAll('#files-tbody .file-row-check');
+          checks.forEach(cb => {
+            cb.checked = e.target.checked;
+            if (e.target.checked) this.state.filesSelectedIds.add(cb.dataset.checkId);
+            else this.state.filesSelectedIds.delete(cb.dataset.checkId);
+          });
+          this.updateFilesSelectionUI();
+        };
+        document.getElementById('btn-files-select-dups').onclick = () => {
+          const { extraIds } = this.getDuplicateAnalysis();
+          this.state.filesSelectedIds = new Set(extraIds);
+          if (extraIds.length) {
+            this.state.filesFilterMode = 'dups';
+            document.querySelectorAll('#files-filter-mode button').forEach(b => {
+              b.classList.toggle('active', b.dataset.fmode === 'dups');
+            });
+          }
+          this.renderFilesView();
+          this.toast(`Selected ${extraIds.length} extra duplicate file${extraIds.length === 1 ? '' : 's'} (keeping 1 per group)`);
+        };
+        document.getElementById('btn-files-dedup-auto').onclick = async () => {
+          const { extraIds, dupGroupCount } = this.getDuplicateAnalysis();
+          if (!extraIds.length) return;
+          if (!confirm(`Remove ${extraIds.length} duplicate file${extraIds.length === 1 ? '' : 's'} across ${dupGroupCount} group${dupGroupCount === 1 ? '' : 's'}, keeping 1 best copy per group (prefers FIT over GPX)? Your files on disk will not be modified.`)) return;
+          await this.deleteFilesByIds(extraIds);
+        };
+        document.getElementById('btn-files-delete-selected').onclick = async () => {
+          const ids = [...this.state.filesSelectedIds];
+          if (!ids.length) return;
+          if (!confirm(`Remove ${ids.length} selected file${ids.length === 1 ? '' : 's'} from your library cache? Your files on disk will not be modified.`)) return;
+          await this.deleteFilesByIds(ids);
+        };
+        document.getElementById('files-tbody').addEventListener('change', (e) => {
+          const cb = e.target.closest('.file-row-check');
+          if (!cb) return;
+          if (cb.checked) this.state.filesSelectedIds.add(cb.dataset.checkId);
+          else this.state.filesSelectedIds.delete(cb.dataset.checkId);
+          this.updateFilesSelectionUI();
+        });
+        document.getElementById('files-tbody').addEventListener('click', async (e) => {
+          const openLink = e.target.closest('a[data-open-file-act]');
+          if (openLink) {
+            e.preventDefault();
+            this.openActivity(openLink.dataset.openFileAct);
+            return;
+          }
+          const delBtn = e.target.closest('button[data-del-file-id]');
+          if (delBtn) {
+            const id = delBtn.dataset.delFileId;
+            const act = this.state.activities.find(a => a.id === id);
+            if (!act || !confirm(`Remove "${act.fileName}" from your library?`)) return;
+            await this.deleteFilesByIds([id]);
+          }
+        });
 
         // Resize charts cleanly
         window.addEventListener('resize', () => {
