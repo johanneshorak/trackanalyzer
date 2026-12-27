@@ -5370,8 +5370,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const hasElevData = act.track && act.track.ele && act.track.ele.some(v => Number.isFinite(v));
         const showElev = Boolean(cfg.showElevOverlay && hasElevData);
 
+        const titleSize = Number(cfg.titleFontSize) || (isPortrait ? 66 : 62);
         const headerHeightEst = hasHeader
-          ? (hasCat ? 48 : 0) + (hasTitle ? (isPortrait ? 132 : 112) : 0) + (hasDate ? 48 : 0) + 24
+          ? (hasCat ? 48 : 0) + (hasTitle ? Math.round(titleSize * 2.05) : 0) + (hasDate ? 48 : 0) + 24
           : 0;
 
         const statCols = isPortrait
@@ -5407,11 +5408,18 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (cfg.bgType === 'image') {
           if (cfg.bgImage) {
             const img = cfg.bgImage;
-            const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+            const zoomFactor = Math.max(1, (Number(cfg.bgImgZoom) || 100) / 100);
+            const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight) * zoomFactor;
             const dw = img.naturalWidth * scale;
             const dh = img.naturalHeight * scale;
-            const dx = (W - dw) / 2;
-            const dy = (H - dh) / 2;
+            const slackX = Math.max(0, (dw - W) / 2);
+            const slackY = Math.max(0, (dh - H) / 2);
+            const offX = Math.max(-100, Math.min(100, Number(cfg.bgImgOffsetX) || 0)) / 100;
+            const offY = Math.max(-100, Math.min(100, Number(cfg.bgImgOffsetY) || 0)) / 100;
+            const dx = (W - dw) / 2 + offX * slackX;
+            const dy = (H - dh) / 2 + offY * slackY;
+            ctx.fillStyle = '#0d1117';
+            ctx.fillRect(0, 0, W, H);
             ctx.drawImage(img, dx, dy, dw, dh);
             if (cfg.bgDim > 0) {
               ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(0.75, cfg.bgDim / 100)})`;
@@ -5626,7 +5634,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
 
           if (hasTitle) {
-            const titleSize = isPortrait ? 66 : 62;
             const titleFont = `800 ${titleSize}px ${fontFamily}`;
             ctx.save();
             ctx.font = titleFont;
@@ -5638,7 +5645,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 align: 'left',
                 baseline: 'alphabetic',
                 fill: '#ffffff',
-                lineWidth: Math.round(titleSize * 0.12)
+                lineWidth: Math.max(4, Math.round(titleSize * 0.12))
               });
               y += Math.round(titleSize * 1.12);
             }
@@ -5712,7 +5719,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
           let h = 0;
           if (hasCat) h += 58;
           if (hasTitle) {
-            const titleSize = isPortrait ? 66 : 62;
             ctx.save();
             ctx.font = `800 ${titleSize}px ${fontFamily}`;
             const lines = this.wrapText(ctx, cfg.customTitle, innerW, 2);
@@ -8209,8 +8215,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
           mapZoomOffset: 0,
           bgImage: null,
           bgImageName: '',
+          bgImgZoom: 100,
+          bgImgOffsetX: 0,
+          bgImgOffsetY: 0,
           bgDim: 0,
           customTitle: act.title || '',
+          titleFontSize: 64,
           layout: 'split',
           showElevOverlay: hasElev,
           showTrack: true,
@@ -8275,13 +8285,38 @@ svg.leaflet-image-layer.leaflet-interactive path {
                     <div id="ec-img-label">Click or drop an image (JPG, PNG, WebP)</div>
                   </div>
                   <input type="file" id="ec-img-input" accept="image/*" class="hidden" />
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:12px; color:var(--text-secondary);">Image Zoom</span>
+                    <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                      <input type="range" id="ec-img-zoom" min="100" max="250" step="5" value="100" style="flex:1;" />
+                      <span id="ec-img-zoom-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">100%</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:12px; color:var(--text-secondary);">Offset X</span>
+                    <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                      <input type="range" id="ec-img-offx" min="-100" max="100" step="2" value="0" style="flex:1;" />
+                      <span id="ec-img-offx-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span style="font-size:12px; color:var(--text-secondary);">Offset Y</span>
+                    <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                      <input type="range" id="ec-img-offy" min="-100" max="100" step="2" value="0" style="flex:1;" />
+                      <span id="ec-img-offy-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:11px; color:var(--text-muted);">Tip: drag preview to pan image</span>
+                    <button type="button" class="btn btn-sm" id="ec-img-reset" style="padding:2px 8px; font-size:11.5px;">Reset</button>
+                  </div>
                 </div>
 
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px;">
                   <span style="font-size:12px; color:var(--text-secondary);">Dim Background</span>
-                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:170px;">
+                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
                     <input type="range" id="ec-bg-dim" min="0" max="60" step="5" value="0" style="flex:1;" />
-                    <span id="ec-bg-dim-val" class="mono" style="font-size:11.5px; width:32px; text-align:right;">0%</span>
+                    <span id="ec-bg-dim-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
                   </div>
                 </div>
               </div>
@@ -8289,6 +8324,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <div class="export-card-section">
                 <div class="export-card-section-title">Title &amp; Layout</div>
                 <input type="text" id="ec-title-input" class="form-input" value="${Utils.escapeHtml(cfg.customTitle)}" placeholder="Activity title" />
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Title Size</span>
+                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                    <input type="range" id="ec-title-size" min="36" max="110" step="2" value="64" style="flex:1;" />
+                    <span id="ec-title-size-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">64 px</span>
+                  </div>
+                </div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                   <span style="font-size:12px; color:var(--text-secondary);">Text Position</span>
                   <select id="ec-layout" class="form-select" style="width:auto; flex:1;">
@@ -8393,6 +8435,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             trackLbl.textContent = 'Track Overlay';
             trackCb.checked = cfg.showTrackOverlay && hasGps;
           }
+          canvas.style.cursor = (!isMap && cfg.bgImage) ? 'grab' : 'default';
         };
 
         // Format toggle
@@ -8440,6 +8483,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const imgInput = document.getElementById('ec-img-input');
         const dropzone = document.getElementById('ec-img-dropzone');
         const imgLabel = document.getElementById('ec-img-label');
+        const imgZoomEl = document.getElementById('ec-img-zoom');
+        const imgZoomVal = document.getElementById('ec-img-zoom-val');
+        const imgOffXEl = document.getElementById('ec-img-offx');
+        const imgOffXVal = document.getElementById('ec-img-offx-val');
+        const imgOffYEl = document.getElementById('ec-img-offy');
+        const imgOffYVal = document.getElementById('ec-img-offy-val');
+
+        const syncImgTransformUi = () => {
+          imgZoomEl.value = String(cfg.bgImgZoom);
+          imgZoomVal.textContent = `${cfg.bgImgZoom}%`;
+          imgOffXEl.value = String(Math.round(cfg.bgImgOffsetX));
+          imgOffXVal.textContent = `${Math.round(cfg.bgImgOffsetX)}%`;
+          imgOffYEl.value = String(Math.round(cfg.bgImgOffsetY));
+          imgOffYVal.textContent = `${Math.round(cfg.bgImgOffsetY)}%`;
+          canvas.style.cursor = (cfg.bgType === 'image' && cfg.bgImage) ? 'grab' : 'default';
+        };
+
         const loadUserImageFile = (file) => {
           if (!file || !file.type.startsWith('image/')) return;
           const reader = new FileReader();
@@ -8448,7 +8508,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
             img.onload = () => {
               cfg.bgImage = img;
               cfg.bgImageName = file.name;
+              cfg.bgImgZoom = 100;
+              cfg.bgImgOffsetX = 0;
+              cfg.bgImgOffsetY = 0;
               imgLabel.textContent = `${file.name} (${img.naturalWidth}×${img.naturalHeight})`;
+              syncImgTransformUi();
               scheduleRender();
             };
             img.src = reader.result;
@@ -8467,6 +8531,73 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (e.dataTransfer.files && e.dataTransfer.files[0]) loadUserImageFile(e.dataTransfer.files[0]);
         };
 
+        imgZoomEl.oninput = (e) => {
+          cfg.bgImgZoom = Number(e.target.value) || 100;
+          imgZoomVal.textContent = `${cfg.bgImgZoom}%`;
+          scheduleRender();
+        };
+        imgOffXEl.oninput = (e) => {
+          cfg.bgImgOffsetX = Number(e.target.value) || 0;
+          imgOffXVal.textContent = `${cfg.bgImgOffsetX}%`;
+          scheduleRender();
+        };
+        imgOffYEl.oninput = (e) => {
+          cfg.bgImgOffsetY = Number(e.target.value) || 0;
+          imgOffYVal.textContent = `${cfg.bgImgOffsetY}%`;
+          scheduleRender();
+        };
+        document.getElementById('ec-img-reset').onclick = () => {
+          cfg.bgImgZoom = 100;
+          cfg.bgImgOffsetX = 0;
+          cfg.bgImgOffsetY = 0;
+          syncImgTransformUi();
+          scheduleRender();
+        };
+
+        // Direct drag-to-pan on preview canvas when Custom Image is active
+        let dragState = null;
+        canvas.onmousedown = (e) => {
+          if (cfg.bgType !== 'image' || !cfg.bgImage) return;
+          dragState = {
+            startX: e.clientX,
+            startY: e.clientY,
+            origOffX: cfg.bgImgOffsetX,
+            origOffY: cfg.bgImgOffsetY
+          };
+          canvas.style.cursor = 'grabbing';
+        };
+        window.addEventListener('mousemove', (e) => {
+          if (!dragState) return;
+          if (!document.getElementById('ec-preview-canvas')) { dragState = null; return; }
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const img = cfg.bgImage;
+          const W = canvas.width;
+          const H = canvas.height;
+          const zoomFactor = Math.max(1, (Number(cfg.bgImgZoom) || 100) / 100);
+          const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight) * zoomFactor;
+          const slackX = Math.max(0, (img.naturalWidth * scale - W) / 2);
+          const slackY = Math.max(0, (img.naturalHeight * scale - H) / 2);
+          const dxCanvas = (e.clientX - dragState.startX) * (W / rect.width);
+          const dyCanvas = (e.clientY - dragState.startY) * (H / rect.height);
+          if (slackX > 1) {
+            cfg.bgImgOffsetX = Math.max(-100, Math.min(100, dragState.origOffX + (dxCanvas / slackX) * 100));
+          }
+          if (slackY > 1) {
+            cfg.bgImgOffsetY = Math.max(-100, Math.min(100, dragState.origOffY + (dyCanvas / slackY) * 100));
+          }
+          syncImgTransformUi();
+          canvas.style.cursor = 'grabbing';
+          scheduleRender();
+        });
+        window.addEventListener('mouseup', () => {
+          if (!dragState) return;
+          dragState = null;
+          if (document.getElementById('ec-preview-canvas')) {
+            canvas.style.cursor = (cfg.bgType === 'image' && cfg.bgImage) ? 'grab' : 'default';
+          }
+        });
+
         // Dim slider
         document.getElementById('ec-bg-dim').oninput = (e) => {
           cfg.bgDim = Number(e.target.value) || 0;
@@ -8477,6 +8608,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
         // Title & layout
         document.getElementById('ec-title-input').oninput = (e) => {
           cfg.customTitle = e.target.value;
+          scheduleRender();
+        };
+        document.getElementById('ec-title-size').oninput = (e) => {
+          cfg.titleFontSize = Number(e.target.value) || 64;
+          document.getElementById('ec-title-size-val').textContent = `${cfg.titleFontSize} px`;
           scheduleRender();
         };
         document.getElementById('ec-layout').onchange = (e) => {
