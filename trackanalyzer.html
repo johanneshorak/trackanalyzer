@@ -4085,6 +4085,41 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
         this.state.mapGrayscale = localStorage.getItem('ta_map_gray') === '1';
         this.applyMapGrayscale();
+        const savedLayer = localStorage.getItem('ta_map_layer');
+        if (savedLayer && ['opentopo', 'topo', 'voyager', 'sat', 'light', 'dark'].includes(savedLayer)) {
+          this.state.mapBaseLayer = savedLayer;
+          const selAct = document.getElementById('act-map-layer');
+          const selExp = document.getElementById('explorer-basemap');
+          if (selAct) selAct.value = savedLayer;
+          if (selExp) selExp.value = savedLayer;
+        }
+      },
+
+      getSavedMapView() {
+        try {
+          const raw = localStorage.getItem('ta_map_view');
+          if (!raw) return null;
+          const v = JSON.parse(raw);
+          if (Number.isFinite(v.lat) && Number.isFinite(v.lng) && Number.isFinite(v.zoom)) {
+            return v;
+          }
+        } catch {}
+        return null;
+      },
+
+      saveMapView(map) {
+        if (!map) return;
+        try {
+          const c = map.getCenter();
+          const z = map.getZoom();
+          if (Number.isFinite(c.lat) && Number.isFinite(c.lng) && Number.isFinite(z)) {
+            localStorage.setItem('ta_map_view', JSON.stringify({
+              lat: +c.lat.toFixed(6),
+              lng: +c.lng.toFixed(6),
+              zoom: z
+            }));
+          }
+        } catch {}
       },
 
       applyMapGrayscale() {
@@ -4103,6 +4138,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       setMapBaseLayer(kind) {
         this.state.mapBaseLayer = kind;
+        localStorage.setItem('ta_map_layer', kind);
         const selAct = document.getElementById('act-map-layer');
         const selExp = document.getElementById('explorer-basemap');
         if (selAct) selAct.value = kind;
@@ -4760,12 +4796,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
           container.innerHTML = '<div style="padding:24px; color:var(--text-muted);">Map requires Leaflet &amp; internet tiles.</div>';
           return;
         }
+        let shouldAutoFit = false;
         if (!this.maps.explorer) {
-          this.maps.explorer = L.map(container).setView([47.26, 11.40], 11);
+          const savedView = this.getSavedMapView();
+          const initCenter = savedView ? [savedView.lat, savedView.lng] : [47.26, 11.40];
+          const initZoom = savedView ? savedView.zoom : 11;
+          shouldAutoFit = !savedView;
+
+          this.maps.explorer = L.map(container).setView(initCenter, initZoom);
           this.maps.explorerTile = MapHelper.createTileLayer(this.state.mapBaseLayer).addTo(this.maps.explorer);
           this.maps.explorerTrackLayer = L.layerGroup().addTo(this.maps.explorer);
           this.maps.explorerSegLayer = L.layerGroup().addTo(this.maps.explorer);
           this.maps.explorerPoiLayer = L.layerGroup().addTo(this.maps.explorer);
+
+          this.maps.explorer.on('moveend zoomend', () => {
+            this.saveMapView(this.maps.explorer);
+          });
 
           this.maps.explorer.on('click', (e) => {
             if (!this.state.explorerDropPointMode) return;
@@ -4778,7 +4824,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         requestAnimationFrame(() => {
           this.maps.explorer.invalidateSize();
-          this.refreshExplorerLayers(true);
+          this.refreshExplorerLayers(shouldAutoFit);
         });
       },
 
