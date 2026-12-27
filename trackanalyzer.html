@@ -1489,6 +1489,59 @@ svg.leaflet-image-layer.leaflet-interactive path {
       margin-bottom: 14px;
     }
 
+    .detail-full-title-bar {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 7px 12px;
+      margin: -4px 0 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text-primary);
+      word-break: break-word;
+      user-select: text;
+    }
+
+    .list-full-title-bar {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 6px 14px;
+      min-height: 31px;
+      border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      word-break: break-word;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .list-full-title-bar.is-active {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .list-full-title-bar.is-truncated {
+      background: var(--accent-soft);
+      border-left: 3px solid var(--accent);
+      padding-left: 11px;
+    }
+
+    .full-title-label {
+      flex: 0 0 auto;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
     .segmented-control {
       display: inline-flex;
       background: var(--bg-subtle);
@@ -2425,6 +2478,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 <button class="btn btn-sm" id="btn-view-filtered-map">View Filtered on Map</button>
               </div>
             </div>
+            <div class="list-full-title-bar" id="library-full-title-bar" aria-live="polite">
+              <span class="full-title-label">Full Title</span>
+              <span class="full-title-text">Hover an activity row to display long titles</span>
+            </div>
             <div class="table-wrap">
               <table class="data-table" id="library-table">
                 <thead>
@@ -2478,6 +2535,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <button class="btn btn-sm" id="btn-act-export-card" title="Export a 9:16 social media story or 16:9 title card overview image">Export Card</button>
             <button class="btn btn-sm btn-danger" id="btn-act-delete" title="Remove this activity from library">Delete</button>
           </div>
+        </div>
+
+        <div class="detail-full-title-bar hidden" id="detail-full-title-bar">
+          <span class="full-title-label">Full Title</span>
+          <span id="detail-full-title-text"></span>
         </div>
 
         <div class="detail-meta-strip" id="detail-meta-strip"></div>
@@ -2695,6 +2757,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
               Imported Files <span class="mono" style="color:var(--text-muted); font-weight:500;" id="files-count-label"></span>
             </div>
             <span style="font-size:12px; color:var(--text-muted);">Duplicates are matched by start time, distance &amp; start coordinates (ignoring filename)</span>
+          </div>
+          <div class="list-full-title-bar" id="files-full-title-bar" aria-live="polite">
+            <span class="full-title-label">Full Title</span>
+            <span class="full-title-text">Hover an activity row to display long titles</span>
           </div>
           <div class="table-wrap">
             <table class="data-table" id="files-table">
@@ -5940,6 +6006,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
         pointsFilterTypes: new Set(['all']),
         segmentsFilterTypes: new Set(['all']),
         libraryScrollY: 0,
+        pointsScrollY: 0,
+        pointsListScrollTop: 0,
+        segmentsScrollY: 0,
+        segmentsListScrollTop: 0,
         deletedFiles: [],
         pendingEdits: {},
         importCancelled: false
@@ -6193,6 +6263,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const fromView = this.state.activeView;
         if (fromView === 'library' && viewName !== 'library') {
           this.state.libraryScrollY = window.scrollY;
+        } else if (fromView === 'points' && viewName !== 'points') {
+          this.state.pointsScrollY = window.scrollY;
+          const pl = document.getElementById('points-master-list');
+          if (pl) this.state.pointsListScrollTop = pl.scrollTop;
+        } else if (fromView === 'segments' && viewName !== 'segments') {
+          this.state.segmentsScrollY = window.scrollY;
+          const sl = document.getElementById('segments-master-list');
+          if (sl) this.state.segmentsListScrollTop = sl.scrollTop;
         }
         if (viewName !== 'activity') {
           this.state.previousView = viewName;
@@ -6213,15 +6291,75 @@ svg.leaflet-image-layer.leaflet-interactive path {
           } else {
             window.scrollTo(0, 0);
           }
+        } else if (viewName === 'points') {
+          this.renderPointsView();
+          if (fromView === 'activity') {
+            const targetY = this.state.pointsScrollY || 0;
+            const listTop = this.state.pointsListScrollTop || 0;
+            const pl = document.getElementById('points-master-list');
+            if (pl) pl.scrollTop = listTop;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              const pl2 = document.getElementById('points-master-list');
+              if (pl2) pl2.scrollTop = listTop;
+              window.scrollTo(0, targetY);
+            }));
+          } else {
+            window.scrollTo(0, 0);
+          }
+        } else if (viewName === 'segments') {
+          this.renderSegmentsView();
+          if (fromView === 'activity') {
+            const targetY = this.state.segmentsScrollY || 0;
+            const listTop = this.state.segmentsListScrollTop || 0;
+            const sl = document.getElementById('segments-master-list');
+            if (sl) sl.scrollTop = listTop;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              const sl2 = document.getElementById('segments-master-list');
+              if (sl2) sl2.scrollTop = listTop;
+              window.scrollTo(0, targetY);
+            }));
+          } else {
+            window.scrollTo(0, 0);
+          }
         } else {
           window.scrollTo(0, 0);
           if (viewName === 'map') this.renderMapExplorer();
-          else if (viewName === 'points') this.renderPointsView();
-          else if (viewName === 'segments') this.renderSegmentsView();
           else if (viewName === 'years') this.renderYearsView();
           else if (viewName === 'files') this.renderFilesView();
           else if (viewName === 'activity') this.renderActivityDetail();
         }
+      },
+
+      updateDetailFullTitle() {
+        const input = document.getElementById('detail-title-input');
+        const bar = document.getElementById('detail-full-title-bar');
+        const textEl = document.getElementById('detail-full-title-text');
+        if (!input || !bar || !textEl) return;
+        const val = (input.value || '').trim();
+        const overflows = val.length > 0 && input.scrollWidth > input.clientWidth + 2;
+        bar.classList.toggle('hidden', !overflows);
+        textEl.textContent = val;
+      },
+
+      bindListFullTitleBar(tbodyEl, barEl) {
+        if (!tbodyEl || !barEl) return;
+        const textEl = barEl.querySelector('.full-title-text');
+        const placeholder = 'Hover an activity row to display long titles';
+        const resetBar = () => {
+          barEl.classList.remove('is-active', 'is-truncated');
+          if (textEl) textEl.textContent = placeholder;
+        };
+        tbodyEl.onmouseover = (e) => {
+          const tr = e.target.closest('tr[data-full-title]');
+          if (!tr) return;
+          const fullTitle = tr.getAttribute('data-full-title') || '';
+          const titleCell = tr.querySelector('.activity-title-cell, [data-title-cell]');
+          const isTruncated = titleCell ? (titleCell.scrollWidth > titleCell.clientWidth + 1) : false;
+          barEl.classList.add('is-active');
+          barEl.classList.toggle('is-truncated', isTruncated);
+          if (textEl) textEl.textContent = fullTitle;
+        };
+        tbodyEl.onmouseleave = resetBar;
       },
 
       /* -------------------- FILE IMPORT (FOLDER, SYNC, FILES, DRAG & DROP) -------------------- */
@@ -6709,7 +6847,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
 
         tbody.innerHTML = list.map(a => `
-          <tr data-act-id="${a.id}">
+          <tr data-act-id="${a.id}" data-full-title="${Utils.escapeHtml(a.title)}">
             <td>${Utils.catBadgeHtml(a.type)}</td>
             <td>
               <div class="activity-title-cell" title="${Utils.escapeHtml(a.title)}">${Utils.escapeHtml(a.title)}</div>
@@ -6803,6 +6941,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         });
 
         requestAnimationFrame(() => {
+          this.updateDetailFullTitle();
           if (this.state.activityViewMode !== 'graphs') this.renderActivityMap(act);
           if (this.state.activityViewMode !== 'map') this.renderActivityChart();
         });
@@ -7402,6 +7541,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
 
         const scopedActs = this.getFilteredActivitiesFor(this.state.pointsFilterTypes);
+        const prevListScroll = listEl.scrollTop;
         listEl.innerHTML = this.state.points.map(p => {
           const visits = Analytics.matchPointAcrossLibrary(p, scopedActs).length;
           return `
@@ -7417,6 +7557,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </div>
           `;
         }).join('');
+        listEl.scrollTop = prevListScroll;
 
         this.renderPointDetail();
       },
@@ -7472,6 +7613,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <span style="font-size:12px; color:var(--text-muted);">Click any activity to open its full analysis</span>
             </div>
             <div class="table-wrap" style="border:1px solid var(--border-hairline); border-radius:var(--radius-sm);">
+              <div class="list-full-title-bar" id="points-full-title-bar" aria-live="polite">
+                <span class="full-title-label">Full Title</span>
+                <span class="full-title-text">Hover an activity row to display long titles</span>
+              </div>
               <table class="data-table">
                 <thead><tr>
                   <th>Date &amp; Time at Point</th>
@@ -7482,12 +7627,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
                   <th class="num">Passes</th>
                   <th class="num">Closest</th>
                 </tr></thead>
-                <tbody>
+                <tbody id="points-matches-tbody">
                   ${matches.length ? matches.map(m => `
-                    <tr data-open-act="${m.activity.id}" data-hl-poi="${poi.id}">
+                    <tr data-open-act="${Utils.escapeHtml(m.activity.id)}" data-hl-poi="${Utils.escapeHtml(poi.id)}" data-full-title="${Utils.escapeHtml(m.activity.title)}">
                       <td class="mono">${Utils.formatDateTime(m.visitTime)}</td>
                       <td>${Utils.catBadgeHtml(m.activity.type)}</td>
-                      <td style="font-weight:600;">${Utils.escapeHtml(m.activity.title)}</td>
+                      <td><div class="activity-title-cell" title="${Utils.escapeHtml(m.activity.title)}">${Utils.escapeHtml(m.activity.title)}</div></td>
                       <td class="num mono">${Utils.formatDistance(m.activity.distance)}</td>
                       <td class="num mono">+${m.activity.elevGain} m</td>
                       <td class="num mono">${m.passes}</td>
@@ -7499,6 +7644,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </div>
           </div>
         `;
+
+        this.bindListFullTitleBar(
+          document.getElementById('points-matches-tbody'),
+          document.getElementById('points-full-title-bar')
+        );
 
         // Category filter chips handler
         const catChips = document.getElementById('points-cat-chips');
@@ -7579,10 +7729,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
 
         const scopedActs = this.getFilteredActivitiesFor(this.state.segmentsFilterTypes);
+        const prevListScroll = listEl.scrollTop;
         listEl.innerHTML = this.state.segments.map(seg => {
           const effs = Analytics.matchSegmentAcrossLibrary(seg, scopedActs);
           return `
-            <div class="master-item ${seg.id === this.state.selectedSegmentId ? 'active' : ''}" data-seg-id="${seg.id}">
+            <div class="master-item ${seg.id === this.state.selectedSegmentId ? 'active' : ''}" data-seg-id="${Utils.escapeHtml(seg.id)}">
               <div class="master-item-top">
                 <span class="master-item-name">${Utils.escapeHtml(seg.name)}</span>
                 <span class="nav-badge">${effs.length}</span>
@@ -7595,6 +7746,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </div>
           `;
         }).join('');
+        listEl.scrollTop = prevListScroll;
 
         this.renderSegmentDetail();
       },
@@ -7665,6 +7817,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <span style="font-size:12px; color:var(--text-muted);">Click any effort to open the activity</span>
             </div>
             <div class="table-wrap" style="border:1px solid var(--border-hairline); border-radius:var(--radius-sm);">
+              <div class="list-full-title-bar" id="segments-full-title-bar" aria-live="polite">
+                <span class="full-title-label">Full Title</span>
+                <span class="full-title-text">Hover an activity row to display long titles</span>
+              </div>
               <table class="data-table">
                 <thead><tr>
                   <th>Rank</th>
@@ -7678,14 +7834,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
                   <th class="num">VAM</th>
                   <th class="num">Avg HR</th>
                 </tr></thead>
-                <tbody>
+                <tbody id="segments-efforts-tbody">
                   ${efforts.length ? efforts.map((e, idx) => {
                     const delta = pr ? e.duration - pr.duration : 0;
-                    return `<tr data-open-act="${e.activity.id}" data-hl-seg="${seg.id}">
+                    return `<tr data-open-act="${Utils.escapeHtml(e.activity.id)}" data-hl-seg="${Utils.escapeHtml(seg.id)}" data-full-title="${Utils.escapeHtml(e.activity.title)}">
                       <td class="mono" style="font-weight:700;">${idx === 0 ? '🏆 1' : '#' + (idx + 1)}</td>
                       <td class="mono">${Utils.formatLocalDate(e.date)}</td>
                       <td>${Utils.catBadgeHtml(e.activity.type)}</td>
-                      <td style="font-weight:600;">${Utils.escapeHtml(e.activity.title)}</td>
+                      <td><div class="activity-title-cell" title="${Utils.escapeHtml(e.activity.title)}">${Utils.escapeHtml(e.activity.title)}</div></td>
                       <td class="num mono" style="font-weight:600;">${Utils.formatDuration(e.duration)}</td>
                       <td class="num mono" style="color:var(--text-muted);">${idx === 0 ? 'PR' : '+' + Utils.formatDuration(delta)}</td>
                       <td class="num mono">${Utils.formatPace(e.pace)}</td>
@@ -7699,6 +7855,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </div>
           </div>
         `;
+
+        this.bindListFullTitleBar(
+          document.getElementById('segments-efforts-tbody'),
+          document.getElementById('segments-full-title-bar')
+        );
 
         // Category filter chips handler
         const segCatChips = document.getElementById('segments-cat-chips');
@@ -7919,8 +8080,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const statusHtml = pills.length ? `<div style="display:flex; flex-direction:column; gap:3px; align-items:flex-start;">${pills.join('')}</div>` : '<span class="status-pill status-unique">Unique</span>';
           const sizeStr = act.fileSize != null ? (act.fileSize >= 1048576 ? (act.fileSize / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(act.fileSize / 1024)) + ' KB') : '—';
           return `
-            <tr class="${rowCls}" data-file-row="${act.id}" style="cursor:default;">
-              <td><input type="checkbox" class="file-row-check" data-check-id="${act.id}" ${checked} aria-label="Select ${Utils.escapeHtml(act.fileName)}" /></td>
+            <tr class="${rowCls}" data-file-row="${Utils.escapeHtml(act.id)}" data-full-title="${Utils.escapeHtml(act.title)}" style="cursor:default;">
+              <td><input type="checkbox" class="file-row-check" data-check-id="${Utils.escapeHtml(act.id)}" ${checked} aria-label="Select ${Utils.escapeHtml(act.fileName)}" /></td>
               <td>${statusHtml}</td>
               <td>
                 <div class="activity-title-cell mono" style="font-size:12.5px;" title="${Utils.escapeHtml(act.fileName)}">${Utils.escapeHtml(act.fileName)}</div>
@@ -7931,7 +8092,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <td>
                 <div style="display:flex; align-items:center; gap:6px;">
                   ${Utils.catBadgeHtml(act.type)}
-                  <a href="#" data-open-file-act="${act.id}" style="color:var(--text-primary); font-weight:600; text-decoration:none; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="Open activity">${Utils.escapeHtml(act.title)}</a>
+                  <a href="#" data-open-file-act="${Utils.escapeHtml(act.id)}" data-title-cell="1" style="color:var(--text-primary); font-weight:600; text-decoration:none; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${Utils.escapeHtml(act.title)}">${Utils.escapeHtml(act.title)}</a>
                 </div>
               </td>
               <td class="mono">${Utils.formatDateTime(act.startTime)}</td>
@@ -9470,6 +9631,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.toast('Activity category updated');
         };
 
+        document.getElementById('detail-title-input').oninput = () => this.updateDetailFullTitle();
         document.getElementById('detail-title-input').onchange = async (e) => {
           const act = this.getSelectedActivity();
           if (!act || !e.target.value.trim()) return;
@@ -10103,10 +10265,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
         });
 
+        // Full-title hover bars for static activity tables
+        this.bindListFullTitleBar(
+          document.getElementById('library-tbody'),
+          document.getElementById('library-full-title-bar')
+        );
+        this.bindListFullTitleBar(
+          document.getElementById('files-tbody'),
+          document.getElementById('files-full-title-bar')
+        );
+
         // Resize charts cleanly
         window.addEventListener('resize', () => {
           if (this.state.activeView === 'library') this.renderVolumeChart();
-          if (this.state.activeView === 'activity' && this.state.activityViewMode !== 'map') this.renderActivityChart();
+          if (this.state.activeView === 'activity') {
+            this.updateDetailFullTitle();
+            if (this.state.activityViewMode !== 'map') this.renderActivityChart();
+          }
           if (this.state.activeView === 'years') this.renderYearsView();
           if (this.state.activeView === 'segments') {
             this.renderSegmentDetail();
