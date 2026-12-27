@@ -3921,10 +3921,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
       async clearAll() {
         const db = await this.open();
         return new Promise((resolve, reject) => {
-          const tx = db.transaction(['activities', 'points', 'segments'], 'readwrite');
+          const stores = db.objectStoreNames.contains('meta')
+            ? ['activities', 'points', 'segments', 'meta']
+            : ['activities', 'points', 'segments'];
+          const tx = db.transaction(stores, 'readwrite');
           tx.objectStore('activities').clear();
           tx.objectStore('points').clear();
           tx.objectStore('segments').clear();
+          if (stores.includes('meta')) {
+            tx.objectStore('meta').delete('deletedFiles');
+            tx.objectStore('meta').delete('pendingEdits');
+          }
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
         });
@@ -5036,6 +5043,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         yearsCumMeta: null,
         yearsLastData: null,
         libraryScrollY: 0,
+        deletedFiles: [],
+        pendingEdits: {},
         importCancelled: false
       },
 
@@ -5054,15 +5063,19 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.loadTheme();
         this.bindEvents();
         try {
-          const [acts, pts, segs] = await Promise.all([
+          const [acts, pts, segs, linked, delFiles, pendEdits] = await Promise.all([
             Storage.getAll('activities'),
             Storage.getAll('points'),
-            Storage.getAll('segments')
+            Storage.getAll('segments'),
+            Storage.getMeta('linkedFolder'),
+            Storage.getMeta('deletedFiles'),
+            Storage.getMeta('pendingEdits')
           ]);
           this.state.activities = acts;
           this.state.points = pts;
           this.state.segments = segs;
-          const linked = await Storage.getMeta('linkedFolder');
+          if (Array.isArray(delFiles)) this.state.deletedFiles = delFiles;
+          if (pendEdits && typeof pendEdits === 'object') this.state.pendingEdits = pendEdits;
           if (linked && linked.name) this.updateSyncButtonLabel(linked.name);
         } catch (err) {
           console.error('IndexedDB load error:', err);
@@ -5318,7 +5331,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         for await (const [name, handle] of dirHandle.entries()) {
           const rel = prefix ? `${prefix}/${name}` : name;
           if (handle.kind === 'file') {
-            if (/\.(fit|gpx)(\.gz)?$/i.test(name)) {
+            if (/\.(fit|gpx)(\.gz)?$/i.test(name) || /^trackanalyzer\.state\.json$/i.test(name)) {
               try {
                 const file = await handle.getFile();
                 entries.push({ file, relativePath: rel });
@@ -5382,13 +5395,30 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       async handleFileList(fileEntries) {
         // fileEntries: array of { file, relativePath }
+        // Auto-load portable sidecar file (trackanalyzer.state.json) if present in the folder!
+        const stateEntry = fileEntries.find(e => /^trackanalyzer\.state\.json$/i.test(e.file.name));
+        let loadedStateFile = false;
+        if (stateEntry) {
+          try {
+            const stateJson = JSON.parse(await stateEntry.file.text());
+            await this.applyStateData(stateJson, true);
+            loadedStateFile = true;
+          } catch (err) {
+            console.warn('Could not parse trackanalyzer.state.json:', err);
+          }
+        }
+
         const supported = fileEntries.filter(e => /\.(fit|gpx)(\.gz)?$/i.test(e.file.name));
         if (!supported.length) {
-          this.toast('No .fit or .gpx files found in selection.');
+          if (loadedStateFile) {
+            this.toast('Loaded library state from trackanalyzer.state.json');
+          } else {
+            this.toast('No .fit or .gpx files found in selection.');
+          }
           return;
         }
 
-        // Fast pre-parse skip: avoid reading/parsing files that are already cached in IndexedDB
+        // Fast pre-parse skip: avoid reading/parsing files that are already cached or previously deleted
         const knownPathSize = new Set();
         const knownPathNoSize = new Set();
         for (const a of this.state.activities) {
@@ -5397,12 +5427,21 @@ svg.leaflet-image-layer.leaflet-interactive path {
             else knownPathNoSize.add(a.relativePath);
           }
         }
+        const deletedPathSet = new Set();
+        const deletedNameSizeSet = new Set();
+        for (const d of this.state.deletedFiles) {
+          if (d.relativePath) deletedPathSet.add(d.relativePath);
+          if (d.fileName && d.fileSize != null) deletedNameSizeSet.add(`${d.fileName}|${d.fileSize}`);
+        }
 
         const toParse = [];
         let skippedDup = 0;
+        let skippedDeleted = 0;
         for (const entry of supported) {
           const rel = entry.relativePath || entry.file.name;
-          if (knownPathSize.has(`${rel}|${entry.file.size}`) || knownPathNoSize.has(rel)) {
+          if (deletedPathSet.has(rel) || deletedNameSizeSet.has(`${entry.file.name}|${entry.file.size}`)) {
+            skippedDeleted++;
+          } else if (knownPathSize.has(`${rel}|${entry.file.size}`) || knownPathNoSize.has(rel)) {
             skippedDup++;
           } else {
             toParse.push(entry);
@@ -5410,7 +5449,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
 
         if (!toParse.length) {
-          this.toast(`Library is up to date — ${skippedDup} existing file${skippedDup === 1 ? '' : 's'} skipped`);
+          const msgParts = ['Library is up to date'];
+          if (loadedStateFile) msgParts.push('state file applied');
+          if (skippedDup) msgParts.push(`${skippedDup} existing skipped`);
+          if (skippedDeleted) msgParts.push(`${skippedDeleted} deleted skipped`);
+          this.toast(msgParts.join(' · '));
           return;
         }
 
@@ -5423,7 +5466,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.state.importCancelled = false;
         banner.classList.remove('hidden');
 
-        let added = 0, failed = 0;
+        let added = 0, failed = 0, restoredEdits = 0;
         const batch = [];
 
         for (let i = 0; i < toParse.length; i++) {
@@ -5458,6 +5501,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
             if (existingFingerprints.has(cKey)) {
               skippedDup++;
             } else {
+              // Apply any saved edits from trackanalyzer.state.json
+              const edit = this.state.pendingEdits[cKey] || this.state.pendingEdits['path:' + act.relativePath];
+              if (edit && this.applySingleEditToActivity(act, edit)) {
+                restoredEdits++;
+              }
               existingFingerprints.add(cKey);
               batch.push(act);
               this.state.activities.push(act);
@@ -5484,7 +5532,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (this.state.activeView === 'files') this.renderFilesView();
 
         const parts = [`Imported ${added} new activit${added === 1 ? 'y' : 'ies'}`];
+        if (loadedStateFile) parts.push('state file applied');
+        if (restoredEdits) parts.push(`${restoredEdits} edit${restoredEdits === 1 ? '' : 's'} restored`);
         if (skippedDup) parts.push(`${skippedDup} already imported skipped`);
+        if (skippedDeleted) parts.push(`${skippedDeleted} deleted skipped`);
         if (failed) parts.push(`${failed} could not be parsed`);
         this.toast(parts.join(' · '));
       },
@@ -6766,9 +6817,29 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
       },
 
+      async recordDeletedActivities(acts) {
+        if (!acts || !acts.length) return;
+        const existing = new Set(this.state.deletedFiles.map(d => `${d.relativePath || ''}|${d.fileName || ''}|${d.fileSize ?? ''}`));
+        let changed = false;
+        for (const a of acts) {
+          const rec = { relativePath: a.relativePath || a.fileName, fileName: a.fileName, fileSize: a.fileSize ?? null };
+          const k = `${rec.relativePath}|${rec.fileName}|${rec.fileSize ?? ''}`;
+          if (!existing.has(k)) {
+            existing.add(k);
+            this.state.deletedFiles.push(rec);
+            changed = true;
+          }
+        }
+        if (changed) {
+          try { await Storage.putMeta('deletedFiles', this.state.deletedFiles); } catch {}
+        }
+      },
+
       async deleteFilesByIds(ids) {
         if (!ids || !ids.length) return;
         const idSet = new Set(ids);
+        const removed = this.state.activities.filter(a => idSet.has(a.id));
+        await this.recordDeletedActivities(removed);
         this.state.activities = this.state.activities.filter(a => !idSet.has(a.id));
         for (const id of ids) this.state.filesSelectedIds.delete(id);
         await Storage.deleteMany('activities', ids);
@@ -7051,47 +7122,270 @@ svg.leaflet-image-layer.leaflet-interactive path {
         };
       },
 
+      buildStateExport() {
+        const activityEdits = { ...(this.state.pendingEdits || {}) };
+        for (const a of this.state.activities) {
+          const hasEdit = a._editedTitle || a._editedType || a._repairedEle || !!a._origEleBackup;
+          if (!hasEdit) continue;
+          const cKey = Analytics.contentKey(a);
+          const rec = {
+            relativePath: a.relativePath || a.fileName,
+            title: a.title,
+            type: a.type
+          };
+          if (a._repairedEle || a._origEleBackup) {
+            // Compact 0.1m precision elevation array for repaired tracks
+            rec.repairedEle = Array.from(a.track.ele, v => Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+          }
+          activityEdits[cKey] = rec;
+        }
+        return {
+          schemaVersion: 2,
+          app: 'TrackAnalyzer',
+          exportedAt: new Date().toISOString(),
+          points: this.state.points,
+          segments: this.state.segments,
+          deletedFiles: this.state.deletedFiles,
+          activityEdits,
+          preferences: {
+            theme: localStorage.getItem('ta_theme') || 'light',
+            mapBaseLayer: this.state.mapBaseLayer,
+            mapGrayscale: this.state.mapGrayscale,
+            mapView: this.getSavedMapView()
+          }
+        };
+      },
+
+      applySingleEditToActivity(act, edit) {
+        if (!act || !edit) return false;
+        let changed = false;
+        if (edit.title && edit.title !== act.title) {
+          act.title = edit.title;
+          act._editedTitle = true;
+          changed = true;
+        }
+        if (edit.type && CATEGORY_META[edit.type] && edit.type !== act.type) {
+          act.type = edit.type;
+          act._editedType = true;
+          changed = true;
+        }
+        if (Array.isArray(edit.repairedEle) && act.track && act.track.ele && edit.repairedEle.length === act.track.ele.length) {
+          if (!act._origEleBackup) act._origEleBackup = new Float32Array(act.track.ele);
+          const arr = new Float32Array(edit.repairedEle.length);
+          for (let i = 0; i < edit.repairedEle.length; i++) {
+            arr[i] = edit.repairedEle[i] == null ? NaN : edit.repairedEle[i];
+          }
+          act.track.ele = arr;
+          act._repairedEle = true;
+          Analytics.recomputeElevationMetrics(act);
+          changed = true;
+        }
+        return changed;
+      },
+
+      async applyStateData(data, silent = false) {
+        if (!data || typeof data !== 'object') throw new Error('Invalid state file');
+        let ptsAdded = 0, segsAdded = 0, editsApplied = 0, removedCount = 0;
+
+        // 1. Merge points (dedup by id or name+coords)
+        if (Array.isArray(data.points)) {
+          const existingIds = new Set(this.state.points.map(p => p.id));
+          const existingKeys = new Set(this.state.points.map(p => `${p.name}|${Number(p.lat).toFixed(4)}|${Number(p.lon).toFixed(4)}`));
+          const toAdd = [];
+          for (const p of data.points) {
+            const pk = `${p.name}|${Number(p.lat).toFixed(4)}|${Number(p.lon).toFixed(4)}`;
+            if (!existingIds.has(p.id) && !existingKeys.has(pk)) {
+              existingIds.add(p.id); existingKeys.add(pk);
+              toAdd.push(p);
+            }
+          }
+          if (toAdd.length) {
+            this.state.points.push(...toAdd);
+            await Storage.putMany('points', toAdd);
+            ptsAdded = toAdd.length;
+          }
+        }
+
+        // 2. Merge segments (dedup by id or name+distance)
+        if (Array.isArray(data.segments)) {
+          const existingIds = new Set(this.state.segments.map(s => s.id));
+          const existingKeys = new Set(this.state.segments.map(s => `${s.name}|${s.distance}`));
+          const toAdd = [];
+          for (const s of data.segments) {
+            const sk = `${s.name}|${s.distance}`;
+            if (!existingIds.has(s.id) && !existingKeys.has(sk)) {
+              existingIds.add(s.id); existingKeys.add(sk);
+              toAdd.push(s);
+            }
+          }
+          if (toAdd.length) {
+            this.state.segments.push(...toAdd);
+            await Storage.putMany('segments', toAdd);
+            segsAdded = toAdd.length;
+          }
+        }
+
+        // 3. Merge deletedFiles & remove any matching already-imported files
+        if (Array.isArray(data.deletedFiles) && data.deletedFiles.length) {
+          const seen = new Set(this.state.deletedFiles.map(d => `${d.relativePath || ''}|${d.fileName || ''}|${d.fileSize ?? ''}`));
+          for (const d of data.deletedFiles) {
+            const k = `${d.relativePath || ''}|${d.fileName || ''}|${d.fileSize ?? ''}`;
+            if (!seen.has(k)) { seen.add(k); this.state.deletedFiles.push(d); }
+          }
+          try { await Storage.putMeta('deletedFiles', this.state.deletedFiles); } catch {}
+
+          const delPaths = new Set(this.state.deletedFiles.map(d => d.relativePath).filter(Boolean));
+          const delNameSizes = new Set(this.state.deletedFiles.filter(d => d.fileName && d.fileSize != null).map(d => `${d.fileName}|${d.fileSize}`));
+          const toRemoveIds = [];
+          for (const a of this.state.activities) {
+            if (delPaths.has(a.relativePath) || (a.fileSize != null && delNameSizes.has(`${a.fileName}|${a.fileSize}`))) {
+              toRemoveIds.push(a.id);
+            }
+          }
+          if (toRemoveIds.length) {
+            const remSet = new Set(toRemoveIds);
+            this.state.activities = this.state.activities.filter(a => !remSet.has(a.id));
+            await Storage.deleteMany('activities', toRemoveIds);
+            removedCount = toRemoveIds.length;
+          }
+        }
+
+        // 4. Store & apply activityEdits (titles, categories, repaired elevation profiles)
+        if (data.activityEdits && typeof data.activityEdits === 'object') {
+          for (const [k, edit] of Object.entries(data.activityEdits)) {
+            this.state.pendingEdits[k] = edit;
+            if (edit.relativePath) this.state.pendingEdits['path:' + edit.relativePath] = edit;
+          }
+          try { await Storage.putMeta('pendingEdits', this.state.pendingEdits); } catch {}
+
+          const modifiedActs = [];
+          for (const act of this.state.activities) {
+            const cKey = Analytics.contentKey(act);
+            const edit = this.state.pendingEdits[cKey] || this.state.pendingEdits['path:' + act.relativePath];
+            if (edit && this.applySingleEditToActivity(act, edit)) {
+              modifiedActs.push(act);
+              editsApplied++;
+            }
+          }
+          if (modifiedActs.length) {
+            await Storage.putMany('activities', modifiedActs);
+          }
+        }
+
+        // 5. Restore UI & map preferences
+        if (data.preferences) {
+          const pr = data.preferences;
+          if (pr.theme === 'dark' || pr.theme === 'light') {
+            document.documentElement.setAttribute('data-theme', pr.theme);
+            localStorage.setItem('ta_theme', pr.theme);
+          }
+          if (typeof pr.mapGrayscale === 'boolean') {
+            this.state.mapGrayscale = pr.mapGrayscale;
+            localStorage.setItem('ta_map_gray', pr.mapGrayscale ? '1' : '0');
+            this.applyMapGrayscale();
+          }
+          if (pr.mapBaseLayer) this.setMapBaseLayer(pr.mapBaseLayer);
+          if (pr.mapView && Number.isFinite(pr.mapView.lat) && Number.isFinite(pr.mapView.lng) && Number.isFinite(pr.mapView.zoom)) {
+            localStorage.setItem('ta_map_view', JSON.stringify(pr.mapView));
+          }
+        }
+
+        this.updateBadges();
+        if (!silent) {
+          if (this.state.activeView === 'library') this.renderLibrary();
+          else if (this.state.activeView === 'points') this.renderPointsView();
+          else if (this.state.activeView === 'segments') this.renderSegmentsView();
+          else if (this.state.activeView === 'files') this.renderFilesView();
+          else if (this.state.activeView === 'years') this.renderYearsView();
+          else if (this.state.activeView === 'activity') this.renderActivityDetail();
+          const summary = [];
+          if (editsApplied) summary.push(`${editsApplied} activity edit${editsApplied === 1 ? '' : 's'} applied`);
+          if (removedCount) summary.push(`${removedCount} deleted duplicate${removedCount === 1 ? '' : 's'} removed`);
+          if (ptsAdded) summary.push(`${ptsAdded} point${ptsAdded === 1 ? '' : 's'}`);
+          if (segsAdded) summary.push(`${segsAdded} segment${segsAdded === 1 ? '' : 's'}`);
+          this.toast(summary.length ? `Restored state: ${summary.join(' · ')}` : 'State file loaded (will also apply to future folder imports)');
+        }
+      },
+
+      async saveStateToFolderOrDownload(forceDownload = false) {
+        const payload = JSON.stringify(this.buildStateExport(), null, 2);
+        if (!forceDownload && typeof window.showDirectoryPicker === 'function') {
+          try {
+            let handle = await Storage.getMeta('linkedFolder');
+            if (handle) {
+              let perm = await handle.queryPermission({ mode: 'readwrite' });
+              if (perm !== 'granted') perm = await handle.requestPermission({ mode: 'readwrite' });
+              if (perm === 'granted') {
+                const fileHandle = await handle.getFileHandle('trackanalyzer.state.json', { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(payload);
+                await writable.close();
+                this.toast(`Saved trackanalyzer.state.json directly into "${handle.name}"`);
+                return;
+              }
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        // Fallback download (place trackanalyzer.state.json in your tracks folder for automatic loading!)
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'trackanalyzer.state.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        this.toast('Downloaded trackanalyzer.state.json — place it in your tracks folder for automatic restore');
+      },
+
       openDataToolsModal() {
+        const editedCount = this.state.activities.filter(a => a._editedTitle || a._editedType || a._repairedEle || a._origEleBackup).length;
+        const delCount = this.state.deletedFiles.length;
         this.showModal(
-          'Library & Data Management',
+          'Library & Portable State Management',
           `
             <p style="margin:0; color:var(--text-secondary); font-size:13px;">
-              All imported tracks, geographic points, and segments are persisted locally in your browser's IndexedDB.
+              Save a portable <code>trackanalyzer.state.json</code> file into your tracks folder to preserve custom titles, categories, elevation repairs, duplicate removals, points, segments, and map preferences across browsers.
             </p>
+            <div class="mono" style="font-size:12px; color:var(--text-muted); background:var(--bg-subtle); padding:8px 10px; border-radius:var(--radius-sm);">
+              Tracked edits: ${editedCount} activities · ${delCount} removed files · ${this.state.points.length} points · ${this.state.segments.length} segments
+            </div>
             <div style="display:flex; flex-direction:column; gap:8px;">
-              <button class="btn" id="m-tool-demo">Load Sample Alpine Library (12 activities, 3 points, 2 segments)</button>
-              <button class="btn" id="m-tool-export">Export Points &amp; Segments Backup (.json)</button>
-              <button class="btn" id="m-tool-import">Import Points &amp; Segments Backup (.json)</button>
+              <button class="btn btn-primary" id="m-tool-save-folder">Save State File to Tracks Folder (trackanalyzer.state.json)</button>
+              <button class="btn" id="m-tool-export">Download State File (trackanalyzer.state.json)</button>
+              <button class="btn" id="m-tool-import">Import State File (.json)</button>
+              <button class="btn" id="m-tool-demo">Load Sample Alpine Library</button>
               <button class="btn btn-danger" id="m-tool-clear">Clear Entire Local Library &amp; Cache</button>
             </div>
           `,
           `<button class="btn" id="m-tool-close">Close</button>`
         );
         document.getElementById('m-tool-close').onclick = () => this.closeModal();
-        document.getElementById('m-tool-demo').onclick = async () => {
+        document.getElementById('m-tool-save-folder').onclick = async () => {
           this.closeModal();
-          await this.loadDemoData();
+          await this.saveStateToFolderOrDownload(false);
         };
-        document.getElementById('m-tool-export').onclick = () => {
-          const payload = JSON.stringify({ points: this.state.points, segments: this.state.segments, exportedAt: new Date().toISOString() }, null, 2);
-          const blob = new Blob([payload], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url; a.download = `trackanalyzer_points_segments_${Utils.formatLocalDate(Date.now())}.json`;
-          a.click();
-          URL.revokeObjectURL(url);
-          this.toast('Exported points & segments JSON');
+        document.getElementById('m-tool-export').onclick = async () => {
+          this.closeModal();
+          await this.saveStateToFolderOrDownload(true);
         };
         document.getElementById('m-tool-import').onclick = () => {
           this.closeModal();
           document.getElementById('input-json-backup').click();
         };
+        document.getElementById('m-tool-demo').onclick = async () => {
+          this.closeModal();
+          await this.loadDemoData();
+        };
         document.getElementById('m-tool-clear').onclick = async () => {
-          if (!confirm('Clear all cached activities, points, and segments from this browser? Your original .fit/.gpx files on disk are untouched.')) return;
+          if (!confirm('Clear all cached activities, points, segments, and edit history from this browser? Your original .fit/.gpx files on disk are untouched.')) return;
           await Storage.clearAll();
           this.state.activities = [];
           this.state.points = [];
           this.state.segments = [];
+          this.state.deletedFiles = [];
+          this.state.pendingEdits = {};
           this.updateBadges();
           this.closeModal();
           this.switchView('library');
@@ -7159,20 +7453,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (!f) return;
           try {
             const data = JSON.parse(await f.text());
-            if (Array.isArray(data.points)) {
-              this.state.points.push(...data.points);
-              await Storage.putMany('points', data.points);
-            }
-            if (Array.isArray(data.segments)) {
-              this.state.segments.push(...data.segments);
-              await Storage.putMany('segments', data.segments);
-            }
-            this.updateBadges();
-            this.toast('Imported backup successfully');
-            if (this.state.activeView === 'points') this.renderPointsView();
-            if (this.state.activeView === 'segments') this.renderSegmentsView();
+            await this.applyStateData(data, false);
           } catch {
-            this.toast('Invalid JSON backup file');
+            this.toast('Invalid JSON state/backup file');
           }
           e.target.value = '';
         };
@@ -7290,6 +7573,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const act = this.getSelectedActivity();
           if (!act) return;
           act.type = e.target.value;
+          act._editedType = true;
           await Storage.put('activities', act);
           this.renderActivityMap(act);
           this.toast('Activity category updated');
@@ -7299,6 +7583,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const act = this.getSelectedActivity();
           if (!act || !e.target.value.trim()) return;
           act.title = e.target.value.trim();
+          act._editedTitle = true;
           await Storage.put('activities', act);
           this.toast('Title saved');
         };
@@ -7306,6 +7591,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         document.getElementById('btn-act-delete').onclick = async () => {
           const act = this.getSelectedActivity();
           if (!act || !confirm(`Remove "${act.title}" from your library?`)) return;
+          await this.recordDeletedActivities([act]);
           this.state.activities = this.state.activities.filter(a => a.id !== act.id);
           await Storage.delete('activities', act.id);
           this.updateBadges();
@@ -7551,6 +7837,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             this.toast('No sudden elevation spikes or jumps detected in this track.');
             return;
           }
+          act._repairedEle = true;
           await Storage.put('activities', act);
           this.renderActivityDetail();
           this.toast(`Repaired ${res.fixedCount} elevation spike${res.fixedCount === 1 ? '' : 's'} · Ascent +${res.newGain} m (was +${res.oldGain} m)`);
@@ -7561,6 +7848,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (!act || !act._origEleBackup) return;
           act.track.ele = new Float32Array(act._origEleBackup);
           delete act._origEleBackup;
+          delete act._repairedEle;
           Analytics.recomputeElevationMetrics(act);
           await Storage.put('activities', act);
           this.renderActivityDetail();
