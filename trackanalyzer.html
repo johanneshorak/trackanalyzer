@@ -1034,6 +1034,69 @@ svg.leaflet-image-layer.leaflet-interactive path {
     .cat-other { background: var(--cat-other-bg); color: var(--cat-other); }
     .cat-other .cat-dot { background: var(--cat-other); }
 
+    .cat-badge-editable {
+      cursor: pointer;
+      transition: filter 0.12s, box-shadow 0.12s;
+      user-select: none;
+    }
+
+    .cat-badge-editable:hover {
+      filter: brightness(0.95);
+      box-shadow: 0 0 0 1.5px currentColor;
+    }
+
+    .cat-caret {
+      font-size: 9px;
+      opacity: 0.72;
+      margin-left: 1px;
+    }
+
+    .cat-picker-menu {
+      position: fixed;
+      z-index: 2200;
+      min-width: 175px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .cat-picker-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 9px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .cat-picker-item:hover {
+      background: var(--bg-hover);
+    }
+
+    .cat-picker-item.is-current {
+      background: var(--accent-soft);
+      font-weight: 700;
+    }
+
+    .cat-picker-item-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -2387,7 +2450,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <div style="display:flex; align-items:center; gap:8px; flex:1; justify-content:flex-end; flex-wrap:wrap;">
                 <div class="search-box">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  <input type="text" id="filter-search" placeholder="Filter by title, file or folder…" />
+                  <input type="text" id="filter-search" placeholder="Filter by name, file or folder (* and ? wildcards)…" title="Filter by activity name, file, or folder. Supports * (any characters) and ? (single character) wildcards." />
                 </div>
                 <button class="btn btn-sm" id="btn-toggle-adv-filters">Filters ▾</button>
                 <button class="btn btn-sm btn-ghost" id="btn-reset-filters">Reset</button>
@@ -2740,7 +2803,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               </div>
               <div class="search-box" style="min-width:220px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" id="files-search" placeholder="Search filename, path or title…" />
+                <input type="text" id="files-search" placeholder="Search filename, path or title (* and ? wildcards)…" title="Filter by filename, path, or title. Supports * (any characters) and ? (single character) wildcards." />
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -3004,10 +3067,28 @@ svg.leaflet-image-layer.leaflet-interactive path {
         return h * 60 + m;
       },
 
-      catBadgeHtml(type) {
+      catBadgeHtml(type, actId = null) {
         const safeType = Object.prototype.hasOwnProperty.call(CATEGORY_META, type) ? type : 'other';
         const meta = CATEGORY_META[safeType];
+        if (actId) {
+          return `<span class="cat-badge cat-${safeType} cat-badge-editable" data-cat-pick-act="${this.escapeHtml(actId)}" title="Click to change activity category" role="button" tabindex="0"><span class="cat-dot"></span>${meta.label}<span class="cat-caret">▾</span></span>`;
+        }
         return `<span class="cat-badge cat-${safeType}"><span class="cat-dot"></span>${meta.label}</span>`;
+      },
+
+      compileWildcardMatcher(query) {
+        const q = (query || '').trim();
+        if (!q) return null;
+        if (!q.includes('*') && !q.includes('?')) {
+          const low = q.toLowerCase();
+          return (text) => String(text || '').toLowerCase().includes(low);
+        }
+        const escaped = q
+          .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+          .replace(/\*/g, '.*')
+          .replace(/\?/g, '.');
+        const re = new RegExp(escaped, 'i');
+        return (text) => re.test(String(text || ''));
       },
 
       colorForValue(t) {
@@ -6362,6 +6443,84 @@ svg.leaflet-image-layer.leaflet-interactive path {
         tbodyEl.onmouseleave = resetBar;
       },
 
+      closeCategoryPickerMenu() {
+        const existing = document.getElementById('cat-picker-menu');
+        if (existing) existing.remove();
+      },
+
+      openCategoryPickerMenu(actId, anchorEl) {
+        const act = this.state.activities.find(a => a.id === actId);
+        if (!act || !anchorEl) return;
+        const existing = document.getElementById('cat-picker-menu');
+        if (existing && existing.dataset.actId === actId) {
+          existing.remove();
+          return;
+        }
+        this.closeCategoryPickerMenu();
+
+        const menu = document.createElement('div');
+        menu.id = 'cat-picker-menu';
+        menu.className = 'cat-picker-menu';
+        menu.dataset.actId = actId;
+        menu.setAttribute('role', 'menu');
+
+        Object.entries(CATEGORY_META).forEach(([key, meta]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cat-picker-item' + (act.type === key ? ' is-current' : '');
+          btn.setAttribute('role', 'menuitem');
+
+          const left = document.createElement('span');
+          left.className = 'cat-picker-item-left';
+          const dot = document.createElement('span');
+          dot.className = 'cat-dot';
+          dot.style.background = meta.color;
+          const lbl = document.createElement('span');
+          lbl.textContent = meta.label;
+          left.appendChild(dot);
+          left.appendChild(lbl);
+          btn.appendChild(left);
+
+          if (act.type === key) {
+            const check = document.createElement('span');
+            check.textContent = '✓';
+            check.style.color = 'var(--accent)';
+            btn.appendChild(check);
+          }
+
+          btn.onclick = async (ev) => {
+            ev.stopPropagation();
+            this.closeCategoryPickerMenu();
+            if (act.type === key) return;
+            act.type = key;
+            act._editedType = true;
+            await Storage.put('activities', act);
+            const savedY = window.scrollY;
+            if (this.state.activeView === 'library') this.renderLibrary();
+            else if (this.state.activeView === 'points') this.renderPointsView();
+            else if (this.state.activeView === 'segments') this.renderSegmentsView();
+            else if (this.state.activeView === 'files') this.renderFilesView();
+            requestAnimationFrame(() => window.scrollTo(0, savedY));
+            this.toast(`Category changed to ${meta.label}`);
+          };
+          menu.appendChild(btn);
+        });
+
+        document.body.appendChild(menu);
+
+        // Position menu below anchor (flip above if near bottom edge)
+        const rect = anchorEl.getBoundingClientRect();
+        const mw = menu.offsetWidth || 180;
+        const mh = menu.offsetHeight || 260;
+        let left = Math.min(window.innerWidth - mw - 8, Math.max(8, rect.left));
+        let top = rect.bottom + 4;
+        if (top + mh > window.innerHeight - 8) {
+          top = Math.max(8, rect.top - mh - 4);
+        }
+        menu.style.left = `${Math.round(left)}px`;
+        menu.style.top = `${Math.round(top)}px`;
+      },
+
       /* -------------------- FILE IMPORT (FOLDER, SYNC, FILES, DRAG & DROP) -------------------- */
       async walkDirectoryHandle(dirHandle, prefix = '') {
         const entries = [];
@@ -6728,11 +6887,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
       /* -------------------- FILTERING & SORTING -------------------- */
       getFilteredActivities() {
         const f = this.state.filters;
-        const q = (f.search || '').trim().toLowerCase();
+        const nameMatcher = Utils.compileWildcardMatcher(f.search);
 
         const out = this.state.activities.filter(a => {
           if (!f.types.has('all') && !f.types.has(a.type)) return false;
-          if (q && !(a.title.toLowerCase().includes(q) || (a.relativePath || '').toLowerCase().includes(q))) return false;
+          if (nameMatcher && !(nameMatcher(a.title) || nameMatcher(a.relativePath))) return false;
 
           const distKm = a.distance / 1000;
           if (f.distMin != null && distKm < f.distMin) return false;
@@ -6848,7 +7007,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         tbody.innerHTML = list.map(a => `
           <tr data-act-id="${a.id}" data-full-title="${Utils.escapeHtml(a.title)}">
-            <td>${Utils.catBadgeHtml(a.type)}</td>
+            <td>${Utils.catBadgeHtml(a.type, a.id)}</td>
             <td>
               <div class="activity-title-cell" title="${Utils.escapeHtml(a.title)}">${Utils.escapeHtml(a.title)}</div>
               <div class="activity-subpath" title="${Utils.escapeHtml(a.relativePath)}">${Utils.escapeHtml(a.format)} · ${Utils.escapeHtml(a.relativePath)}</div>
@@ -7631,7 +7790,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                   ${matches.length ? matches.map(m => `
                     <tr data-open-act="${Utils.escapeHtml(m.activity.id)}" data-hl-poi="${Utils.escapeHtml(poi.id)}" data-full-title="${Utils.escapeHtml(m.activity.title)}">
                       <td class="mono">${Utils.formatDateTime(m.visitTime)}</td>
-                      <td>${Utils.catBadgeHtml(m.activity.type)}</td>
+                      <td>${Utils.catBadgeHtml(m.activity.type, m.activity.id)}</td>
                       <td><div class="activity-title-cell" title="${Utils.escapeHtml(m.activity.title)}">${Utils.escapeHtml(m.activity.title)}</div></td>
                       <td class="num mono">${Utils.formatDistance(m.activity.distance)}</td>
                       <td class="num mono">+${m.activity.elevGain} m</td>
@@ -7840,7 +7999,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                     return `<tr data-open-act="${Utils.escapeHtml(e.activity.id)}" data-hl-seg="${Utils.escapeHtml(seg.id)}" data-full-title="${Utils.escapeHtml(e.activity.title)}">
                       <td class="mono" style="font-weight:700;">${idx === 0 ? '🏆 1' : '#' + (idx + 1)}</td>
                       <td class="mono">${Utils.formatLocalDate(e.date)}</td>
-                      <td>${Utils.catBadgeHtml(e.activity.type)}</td>
+                      <td>${Utils.catBadgeHtml(e.activity.type, e.activity.id)}</td>
                       <td><div class="activity-title-cell" title="${Utils.escapeHtml(e.activity.title)}">${Utils.escapeHtml(e.activity.title)}</div></td>
                       <td class="num mono" style="font-weight:600;">${Utils.formatDuration(e.duration)}</td>
                       <td class="num mono" style="color:var(--text-muted);">${idx === 0 ? 'PR' : '+' + Utils.formatDuration(delta)}</td>
@@ -8020,16 +8179,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
         `;
 
         // Filter & sort (Exact Duplicates first, then Possible ±10m Duplicates, then Unique files)
-        const q = (this.state.filesSearch || '').trim().toLowerCase();
+        const nameMatcher = Utils.compileWildcardMatcher(this.state.filesSearch);
         const mode = this.state.filesFilterMode;
         const rows = this.state.activities
           .map(act => ({ act, info: analysis.byActId.get(act.id) }))
           .filter(({ act, info }) => {
             if (mode === 'dups' && !info.isDup) return false;
             if (mode === 'maybe' && !info.isMaybeDup) return false;
-            if (q) {
-              const hay = `${act.fileName || ''} ${act.relativePath || ''} ${act.title || ''}`.toLowerCase();
-              if (!hay.includes(q)) return false;
+            if (nameMatcher) {
+              if (!(nameMatcher(act.fileName) || nameMatcher(act.relativePath) || nameMatcher(act.title))) return false;
             }
             return true;
           })
@@ -8091,7 +8249,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <td class="num mono">${sizeStr}</td>
               <td>
                 <div style="display:flex; align-items:center; gap:6px;">
-                  ${Utils.catBadgeHtml(act.type)}
+                  ${Utils.catBadgeHtml(act.type, act.id)}
                   <a href="#" data-open-file-act="${Utils.escapeHtml(act.id)}" data-title-cell="1" style="color:var(--text-primary); font-weight:600; text-decoration:none; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${Utils.escapeHtml(act.title)}">${Utils.escapeHtml(act.title)}</a>
                 </div>
               </td>
@@ -9458,6 +9616,36 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       /* -------------------- EVENT BINDINGS -------------------- */
       bindEvents() {
+        // Inline activity category picker in overview lists (capture phase prevents opening row detail)
+        document.addEventListener('click', (e) => {
+          const badge = e.target.closest('[data-cat-pick-act]');
+          if (badge) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.openCategoryPickerMenu(badge.dataset.catPickAct, badge);
+            return;
+          }
+          if (!e.target.closest('#cat-picker-menu')) {
+            this.closeCategoryPickerMenu();
+          }
+        }, true);
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            this.closeCategoryPickerMenu();
+            return;
+          }
+          if (e.key === 'Enter' || e.key === ' ') {
+            const badge = e.target.closest && e.target.closest('[data-cat-pick-act]');
+            if (badge) {
+              e.preventDefault();
+              this.openCategoryPickerMenu(badge.dataset.catPickAct, badge);
+            }
+          }
+        });
+
+        window.addEventListener('scroll', () => this.closeCategoryPickerMenu(), true);
+
         // Delegated action handler (replaces inline onclick attributes)
         document.addEventListener('click', (e) => {
           const btn = e.target.closest('[data-ta-action]');
