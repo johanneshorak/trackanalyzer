@@ -5504,7 +5504,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return;
         }
 
-        const existingFingerprints = new Set(this.state.activities.map(a => Analytics.contentKey(a)));
+        const existingByKey = new Map(this.state.activities.map(a => [Analytics.contentKey(a), a]));
         const banner = document.getElementById('import-banner');
         const statusTxt = document.getElementById('import-status-text');
         const fill = document.getElementById('import-progress-fill');
@@ -5513,7 +5513,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.state.importCancelled = false;
         banner.classList.remove('hidden');
 
-        let added = 0, failed = 0, restoredEdits = 0;
+        let added = 0, failed = 0, restoredEdits = 0, movedUpdated = 0;
         const batch = [];
 
         for (let i = 0; i < toParse.length; i++) {
@@ -5545,15 +5545,27 @@ svg.leaflet-image-layer.leaflet-interactive path {
             act.lastModified = file.lastModified;
 
             const cKey = Analytics.contentKey(act);
-            if (existingFingerprints.has(cKey)) {
-              skippedDup++;
+            if (existingByKey.has(cKey)) {
+              const existing = existingByKey.get(cKey);
+              const newRel = relativePath || file.name;
+              const sameFile = existing.fileName === file.name || (existing.fileSize != null && existing.fileSize === file.size);
+              if (sameFile && existing.relativePath !== newRel) {
+                existing.relativePath = newRel;
+                existing.fileName = file.name;
+                existing.fileSize = file.size;
+                existing.lastModified = file.lastModified;
+                batch.push(existing);
+                movedUpdated++;
+              } else {
+                skippedDup++;
+              }
             } else {
               // Apply any saved edits from trackanalyzer.state.json
               const edit = this.lookupActivityEdit(act);
               if (edit && this.applySingleEditToActivity(act, edit)) {
                 restoredEdits++;
               }
-              existingFingerprints.add(cKey);
+              existingByKey.set(cKey, act);
               batch.push(act);
               this.state.activities.push(act);
               added++;
@@ -5579,6 +5591,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (this.state.activeView === 'files') this.renderFilesView();
 
         const parts = [`Imported ${added} new activit${added === 1 ? 'y' : 'ies'}`];
+        if (movedUpdated) parts.push(`${movedUpdated} moved path${movedUpdated === 1 ? '' : 's'} updated`);
         if (loadedStateFile) parts.push('state file applied');
         if (restoredEdits) parts.push(`${restoredEdits} edit${restoredEdits === 1 ? '' : 's'} restored`);
         if (skippedDup) parts.push(`${skippedDup} already imported skipped`);
