@@ -1605,6 +1605,67 @@ svg.leaflet-image-layer.leaflet-interactive path {
       color: var(--text-muted);
     }
 
+    .bulk-action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--accent-soft);
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 12.5px;
+    }
+
+    .bulk-action-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .act-check-cell {
+      width: 34px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .act-check-cell input,
+    .act-check-all {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    table.data-table tbody tr.is-selected {
+      background: var(--accent-soft);
+    }
+
+    .bulk-preview-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      max-height: 170px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+
+    .bulk-preview-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-bottom: 5px;
+      border-bottom: 1px dashed var(--border-hairline);
+    }
+
+    .bulk-preview-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
     .segmented-control {
       display: inline-flex;
       background: var(--bg-subtle);
@@ -2541,6 +2602,26 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 <button class="btn btn-sm" id="btn-view-filtered-map">View Filtered on Map</button>
               </div>
             </div>
+            <div class="bulk-action-bar hidden" id="library-bulk-bar">
+              <div class="bulk-action-group">
+                <strong id="library-bulk-count">0 selected</strong>
+                <span style="color:var(--text-muted);">·</span>
+                <select id="library-bulk-type" class="form-select" style="width:auto; padding:4px 8px; font-size:12px;">
+                  <option value="">Change category…</option>
+                  <option value="run">Run</option>
+                  <option value="trailrun">Trailrun</option>
+                  <option value="hike">Hike</option>
+                  <option value="mountaineering">Mountaineering</option>
+                  <option value="mountainbiking">Mountainbiking</option>
+                  <option value="cycling">Cycling</option>
+                  <option value="skiing">Skiing</option>
+                  <option value="other">Other</option>
+                </select>
+                <button class="btn btn-sm" id="library-bulk-apply-type">Apply Category</button>
+                <button class="btn btn-sm btn-primary" id="library-bulk-edit-btn">Bulk Edit Titles &amp; Type…</button>
+              </div>
+              <button class="btn btn-sm btn-ghost" id="library-bulk-clear">Clear Selection</button>
+            </div>
             <div class="list-full-title-bar" id="library-full-title-bar" aria-live="polite">
               <span class="full-title-label">Full Title</span>
               <span class="full-title-text">Hover an activity row to display long titles</span>
@@ -2549,6 +2630,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <table class="data-table" id="library-table">
                 <thead>
                   <tr>
+                    <th style="width:34px; cursor:default; text-align:center;"><input type="checkbox" id="library-check-all" class="act-check-all" aria-label="Select all visible activities" /></th>
                     <th data-sort="type">Type</th>
                     <th data-sort="title">Title</th>
                     <th data-sort="startTime">Start Date &amp; Time</th>
@@ -2809,6 +2891,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <button class="btn btn-sm" id="btn-files-select-dups" title="Check all extra duplicate files while keeping 1 best copy per group">Select Extra Duplicates</button>
               <button class="btn btn-sm btn-primary" id="btn-files-dedup-auto" title="Automatically keep 1 best copy per duplicate group (prefers FIT over GPX) and remove all extra duplicates">Keep 1 Per Duplicate Group</button>
+              <button class="btn btn-sm" id="btn-files-bulk-edit" disabled>Bulk Edit (0)</button>
               <button class="btn btn-sm btn-danger" id="btn-files-delete-selected" disabled>Delete Selected (0)</button>
             </div>
           </div>
@@ -6091,6 +6174,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         pointsListScrollTop: 0,
         segmentsScrollY: 0,
         segmentsListScrollTop: 0,
+        bulkSelectedIds: new Set(),
+        _lastCheckedActId: null,
         deletedFiles: [],
         pendingEdits: {},
         importCancelled: false
@@ -6519,6 +6604,307 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
         menu.style.left = `${Math.round(left)}px`;
         menu.style.top = `${Math.round(top)}px`;
+      },
+
+      renderBulkBarHtml(prefix) {
+        const catOpts = Object.entries(CATEGORY_META)
+          .map(([k, v]) => `<option value="${k}">${v.label}</option>`)
+          .join('');
+        return `
+          <div class="bulk-action-bar hidden" id="${prefix}-bulk-bar">
+            <div class="bulk-action-group">
+              <strong id="${prefix}-bulk-count">0 selected</strong>
+              <span style="color:var(--text-muted);">·</span>
+              <select id="${prefix}-bulk-type" class="form-select" style="width:auto; padding:4px 8px; font-size:12px;">
+                <option value="">Change category…</option>
+                ${catOpts}
+              </select>
+              <button type="button" class="btn btn-sm" id="${prefix}-bulk-apply-type">Apply Category</button>
+              <button type="button" class="btn btn-sm btn-primary" id="${prefix}-bulk-edit-btn">Bulk Edit Titles &amp; Type…</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" id="${prefix}-bulk-clear">Clear Selection</button>
+          </div>
+        `;
+      },
+
+      syncBulkSelectionUI(scope, visibleIds = []) {
+        // Prune any IDs that no longer exist in state.activities
+        const validIds = new Set(this.state.activities.map(a => a.id));
+        for (const id of [...this.state.bulkSelectedIds]) {
+          if (!validIds.has(id)) this.state.bulkSelectedIds.delete(id);
+        }
+
+        const uniqueVisible = [...new Set(visibleIds)];
+        const selectedVisible = uniqueVisible.filter(id => this.state.bulkSelectedIds.has(id));
+        const totalSelected = this.state.bulkSelectedIds.size;
+
+        const bar = document.getElementById(`${scope}-bulk-bar`);
+        const countEl = document.getElementById(`${scope}-bulk-count`);
+        const checkAll = document.getElementById(`${scope}-check-all`);
+        const tbodyId = scope === 'library' ? 'library-tbody'
+          : scope === 'points' ? 'points-matches-tbody'
+          : 'segments-efforts-tbody';
+        const tbody = document.getElementById(tbodyId);
+
+        if (bar) bar.classList.toggle('hidden', totalSelected === 0);
+        if (countEl) {
+          countEl.textContent = selectedVisible.length !== totalSelected && uniqueVisible.length > 0
+            ? `${totalSelected} selected (${selectedVisible.length} shown)`
+            : `${totalSelected} selected`;
+        }
+        if (checkAll) {
+          checkAll.checked = uniqueVisible.length > 0 && selectedVisible.length === uniqueVisible.length;
+          checkAll.indeterminate = selectedVisible.length > 0 && selectedVisible.length < uniqueVisible.length;
+        }
+        if (tbody) {
+          tbody.querySelectorAll('tr').forEach(tr => {
+            const cb = tr.querySelector('.act-row-check');
+            if (!cb) return;
+            const isSel = this.state.bulkSelectedIds.has(cb.dataset.actSelectId);
+            cb.checked = isSel;
+            tr.classList.toggle('is-selected', isSel);
+          });
+        }
+      },
+
+      toggleActSelection(actId, checked, visibleIds, shiftKey, scope) {
+        if (shiftKey && this.state._lastCheckedActId && visibleIds.includes(this.state._lastCheckedActId)) {
+          const i1 = visibleIds.indexOf(this.state._lastCheckedActId);
+          const i2 = visibleIds.indexOf(actId);
+          if (i1 !== -1 && i2 !== -1) {
+            const [lo, hi] = i1 < i2 ? [i1, i2] : [i2, i1];
+            for (let i = lo; i <= hi; i++) {
+              if (checked) this.state.bulkSelectedIds.add(visibleIds[i]);
+              else this.state.bulkSelectedIds.delete(visibleIds[i]);
+            }
+          }
+        } else {
+          if (checked) this.state.bulkSelectedIds.add(actId);
+          else this.state.bulkSelectedIds.delete(actId);
+        }
+        this.state._lastCheckedActId = actId;
+        this.syncBulkSelectionUI(scope, visibleIds);
+      },
+
+      async applyQuickBulkType(actIds, newType) {
+        if (!newType || !Object.prototype.hasOwnProperty.call(CATEGORY_META, newType)) {
+          this.toast('Choose a category first.');
+          return;
+        }
+        const idSet = new Set(actIds);
+        const targets = this.state.activities.filter(a => idSet.has(a.id));
+        if (!targets.length) return;
+        targets.forEach(a => {
+          a.type = newType;
+          a._editedType = true;
+        });
+        await Storage.putMany('activities', targets);
+        const savedY = window.scrollY;
+        if (this.state.activeView === 'library') this.renderLibrary();
+        else if (this.state.activeView === 'points') this.renderPointsView();
+        else if (this.state.activeView === 'segments') this.renderSegmentsView();
+        else if (this.state.activeView === 'files') this.renderFilesView();
+        requestAnimationFrame(() => window.scrollTo(0, savedY));
+        this.toast(`Updated category to ${CATEGORY_META[newType].label} for ${targets.length} activit${targets.length === 1 ? 'y' : 'ies'}`);
+      },
+
+      openBulkEditModal(actIds) {
+        const idSet = new Set(actIds);
+        const targets = this.state.activities.filter(a => idSet.has(a.id));
+        if (!targets.length) {
+          this.toast('Select at least one activity first.');
+          return;
+        }
+
+        const catOpts = Object.entries(CATEGORY_META)
+          .map(([k, v]) => `<option value="${k}">${v.label}</option>`)
+          .join('');
+
+        const bodyHtml = `
+          <div style="font-size:12.5px; color:var(--text-secondary);">
+            Editing <strong>${targets.length}</strong> selected activit${targets.length === 1 ? 'y' : 'ies'}. Leave a field unchanged to keep existing values.
+          </div>
+
+          <div class="form-row">
+            <label for="be-cat">Activity Category</label>
+            <select id="be-cat" class="form-select">
+              <option value="">— Keep unchanged —</option>
+              ${catOpts}
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label for="be-title-mode">Title Adjustment</label>
+            <select id="be-title-mode" class="form-select">
+              <option value="none">— Keep unchanged —</option>
+              <option value="set">Set exact title</option>
+              <option value="prefix">Add prefix</option>
+              <option value="suffix">Add suffix</option>
+              <option value="replace">Find &amp; replace in title</option>
+            </select>
+          </div>
+
+          <div id="be-title-single-wrap" class="form-row hidden">
+            <label id="be-title-single-lbl" for="be-title-single">Text</label>
+            <input type="text" id="be-title-single" class="form-input" placeholder="" />
+          </div>
+
+          <div id="be-title-replace-wrap" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="form-two-col">
+              <div class="form-row">
+                <label for="be-find">Find</label>
+                <input type="text" id="be-find" class="form-input" placeholder="Text to find" />
+              </div>
+              <div class="form-row">
+                <label for="be-replace">Replace with</label>
+                <input type="text" id="be-replace" class="form-input" placeholder="Replacement (can be empty)" />
+              </div>
+            </div>
+            <label style="font-size:12px; color:var(--text-secondary); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="be-ignore-case" checked /> Case-insensitive match
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>Live Preview</label>
+            <div class="bulk-preview-list" id="be-preview"></div>
+          </div>
+        `;
+
+        const footerHtml = `
+          <button class="btn" id="be-cancel">Cancel</button>
+          <button class="btn btn-primary" id="be-apply">Apply to ${targets.length} Activit${targets.length === 1 ? 'y' : 'ies'}</button>
+        `;
+
+        this.showModal(`Bulk Edit (${targets.length})`, bodyHtml, footerHtml);
+
+        const catEl = document.getElementById('be-cat');
+        const modeEl = document.getElementById('be-title-mode');
+        const singleWrap = document.getElementById('be-title-single-wrap');
+        const singleLbl = document.getElementById('be-title-single-lbl');
+        const singleInput = document.getElementById('be-title-single');
+        const repWrap = document.getElementById('be-title-replace-wrap');
+        const findInput = document.getElementById('be-find');
+        const repInput = document.getElementById('be-replace');
+        const icCheck = document.getElementById('be-ignore-case');
+        const previewEl = document.getElementById('be-preview');
+
+        const computeNewTitle = (oldTitle) => {
+          const mode = modeEl.value;
+          const orig = String(oldTitle || '');
+          if (mode === 'set') {
+            const v = singleInput.value.trim();
+            return v || orig;
+          }
+          if (mode === 'prefix') {
+            const v = singleInput.value;
+            return v ? `${v}${orig}` : orig;
+          }
+          if (mode === 'suffix') {
+            const v = singleInput.value;
+            return v ? `${orig}${v}` : orig;
+          }
+          if (mode === 'replace') {
+            const find = findInput.value;
+            if (!find) return orig;
+            const rep = repInput.value;
+            const esc = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const flags = icCheck.checked ? 'gi' : 'g';
+            return orig.replace(new RegExp(esc, flags), () => rep).trim() || orig;
+          }
+          return orig;
+        };
+
+        const updatePreview = () => {
+          const mode = modeEl.value;
+          singleWrap.classList.toggle('hidden', !['set', 'prefix', 'suffix'].includes(mode));
+          repWrap.classList.toggle('hidden', mode !== 'replace');
+          if (mode === 'set') {
+            singleLbl.textContent = 'New Title';
+            singleInput.placeholder = 'e.g. Nordkette Trailrun';
+          } else if (mode === 'prefix') {
+            singleLbl.textContent = 'Prefix to Add';
+            singleInput.placeholder = 'e.g. Tirol — ';
+          } else if (mode === 'suffix') {
+            singleLbl.textContent = 'Suffix to Add';
+            singleInput.placeholder = 'e.g.  (Winter)';
+          }
+
+          const newCat = catEl.value;
+          const sample = targets.slice(0, 5);
+          previewEl.innerHTML = sample.map(a => {
+            const nextTitle = computeNewTitle(a.title);
+            const titleChanged = nextTitle !== a.title;
+            const catChanged = newCat && newCat !== a.type;
+            const badgeHtml = catChanged
+              ? `${Utils.catBadgeHtml(a.type)} → ${Utils.catBadgeHtml(newCat)}`
+              : Utils.catBadgeHtml(a.type);
+            const titleHtml = titleChanged
+              ? `<span style="color:var(--text-muted); text-decoration:line-through;">${Utils.escapeHtml(a.title)}</span> → <strong>${Utils.escapeHtml(nextTitle)}</strong>`
+              : `<span>${Utils.escapeHtml(a.title)}</span>`;
+            return `
+              <div class="bulk-preview-row">
+                <div>${badgeHtml}</div>
+                <div style="word-break:break-word;">${titleHtml}</div>
+              </div>
+            `;
+          }).join('') + (targets.length > 5
+            ? `<div style="color:var(--text-muted); font-size:11.5px; padding-top:2px;">…and ${targets.length - 5} more activit${targets.length - 5 === 1 ? 'y' : 'ies'}</div>`
+            : '');
+        };
+
+        catEl.onchange = updatePreview;
+        modeEl.onchange = updatePreview;
+        singleInput.oninput = updatePreview;
+        findInput.oninput = updatePreview;
+        repInput.oninput = updatePreview;
+        icCheck.onchange = updatePreview;
+        updatePreview();
+
+        document.getElementById('be-cancel').onclick = () => this.closeModal();
+        document.getElementById('be-apply').onclick = async () => {
+          const newCat = catEl.value;
+          const mode = modeEl.value;
+          if (!newCat && mode === 'none') {
+            this.toast('Choose a category or title change to apply.');
+            return;
+          }
+          let changedCount = 0;
+          const modified = [];
+          for (const a of targets) {
+            let dirty = false;
+            if (newCat && Object.prototype.hasOwnProperty.call(CATEGORY_META, newCat) && a.type !== newCat) {
+              a.type = newCat;
+              a._editedType = true;
+              dirty = true;
+            }
+            if (mode !== 'none') {
+              const nt = computeNewTitle(a.title);
+              if (nt && nt !== a.title) {
+                a.title = nt;
+                a._editedTitle = true;
+                dirty = true;
+              }
+            }
+            if (dirty) {
+              changedCount++;
+              modified.push(a);
+            }
+          }
+          if (modified.length) {
+            await Storage.putMany('activities', modified);
+          }
+          this.closeModal();
+          const savedY = window.scrollY;
+          if (this.state.activeView === 'library') this.renderLibrary();
+          else if (this.state.activeView === 'points') this.renderPointsView();
+          else if (this.state.activeView === 'segments') this.renderSegmentsView();
+          else if (this.state.activeView === 'files') this.renderFilesView();
+          requestAnimationFrame(() => window.scrollTo(0, savedY));
+          this.toast(changedCount
+            ? `Bulk updated ${changedCount} activit${changedCount === 1 ? 'y' : 'ies'}`
+            : 'No changes needed (values already matched)');
+        };
       },
 
       /* -------------------- FILE IMPORT (FOLDER, SYNC, FILES, DRAG & DROP) -------------------- */
@@ -7001,12 +7387,16 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         const tbody = document.getElementById('library-tbody');
         if (!list.length) {
-          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:28px; color:var(--text-muted);">No activities match the current filters.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:28px; color:var(--text-muted);">No activities match the current filters.</td></tr>`;
+          this.syncBulkSelectionUI('library', []);
           return;
         }
 
-        tbody.innerHTML = list.map(a => `
-          <tr data-act-id="${a.id}" data-full-title="${Utils.escapeHtml(a.title)}">
+        tbody.innerHTML = list.map(a => {
+          const isSel = this.state.bulkSelectedIds.has(a.id);
+          return `
+          <tr class="${isSel ? 'is-selected' : ''}" data-act-id="${Utils.escapeHtml(a.id)}" data-full-title="${Utils.escapeHtml(a.title)}">
+            <td class="act-check-cell"><input type="checkbox" class="act-row-check" data-act-select-id="${Utils.escapeHtml(a.id)}" ${isSel ? 'checked' : ''} aria-label="Select ${Utils.escapeHtml(a.title)}" /></td>
             <td>${Utils.catBadgeHtml(a.type, a.id)}</td>
             <td>
               <div class="activity-title-cell" title="${Utils.escapeHtml(a.title)}">${Utils.escapeHtml(a.title)}</div>
@@ -7021,7 +7411,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
             <td class="num mono">${Utils.formatSpeed(a.avgSpeed)}</td>
             <td class="num mono">${a.avgHr ? a.avgHr + ' bpm' : '—'}</td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
+        this.syncBulkSelectionUI('library', list.map(a => a.id));
       },
 
       renderVolumeChart(list) {
@@ -7772,12 +8164,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <span style="font-size:12px; color:var(--text-muted);">Click any activity to open its full analysis</span>
             </div>
             <div class="table-wrap" style="border:1px solid var(--border-hairline); border-radius:var(--radius-sm);">
+              ${this.renderBulkBarHtml('points')}
               <div class="list-full-title-bar" id="points-full-title-bar" aria-live="polite">
                 <span class="full-title-label">Full Title</span>
                 <span class="full-title-text">Hover an activity row to display long titles</span>
               </div>
               <table class="data-table">
                 <thead><tr>
+                  <th style="width:34px; cursor:default; text-align:center;"><input type="checkbox" id="points-check-all" class="act-check-all" aria-label="Select all matching activities" /></th>
                   <th>Date &amp; Time at Point</th>
                   <th>Type</th>
                   <th>Activity Title</th>
@@ -7787,8 +8181,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
                   <th class="num">Closest</th>
                 </tr></thead>
                 <tbody id="points-matches-tbody">
-                  ${matches.length ? matches.map(m => `
-                    <tr data-open-act="${Utils.escapeHtml(m.activity.id)}" data-hl-poi="${Utils.escapeHtml(poi.id)}" data-full-title="${Utils.escapeHtml(m.activity.title)}">
+                  ${matches.length ? matches.map(m => {
+                    const isSel = this.state.bulkSelectedIds.has(m.activity.id);
+                    return `
+                    <tr class="${isSel ? 'is-selected' : ''}" data-open-act="${Utils.escapeHtml(m.activity.id)}" data-hl-poi="${Utils.escapeHtml(poi.id)}" data-full-title="${Utils.escapeHtml(m.activity.title)}">
+                      <td class="act-check-cell"><input type="checkbox" class="act-row-check" data-act-select-id="${Utils.escapeHtml(m.activity.id)}" ${isSel ? 'checked' : ''} aria-label="Select ${Utils.escapeHtml(m.activity.title)}" /></td>
                       <td class="mono">${Utils.formatDateTime(m.visitTime)}</td>
                       <td>${Utils.catBadgeHtml(m.activity.type, m.activity.id)}</td>
                       <td><div class="activity-title-cell" title="${Utils.escapeHtml(m.activity.title)}">${Utils.escapeHtml(m.activity.title)}</div></td>
@@ -7797,12 +8194,41 @@ svg.leaflet-image-layer.leaflet-interactive path {
                       <td class="num mono">${m.passes}</td>
                       <td class="num mono">${m.closestDist} m</td>
                     </tr>
-                  `).join('') : '<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">No matching activities for the current category filter / radius.</td></tr>'}
+                  `;
+                  }).join('') : '<tr><td colspan="8" style="text-align:center; padding:22px; color:var(--text-muted);">No matching activities for the current category filter / radius.</td></tr>'}
                 </tbody>
               </table>
             </div>
           </div>
         `;
+
+        const ptVisibleIds = matches.map(m => m.activity.id);
+        this.syncBulkSelectionUI('points', ptVisibleIds);
+        const ptCheckAll = document.getElementById('points-check-all');
+        if (ptCheckAll) {
+          ptCheckAll.onchange = (e) => {
+            ptVisibleIds.forEach(id => {
+              if (e.target.checked) this.state.bulkSelectedIds.add(id);
+              else this.state.bulkSelectedIds.delete(id);
+            });
+            this.syncBulkSelectionUI('points', ptVisibleIds);
+          };
+        }
+        const ptApplyType = document.getElementById('points-bulk-apply-type');
+        if (ptApplyType) {
+          ptApplyType.onclick = () => this.applyQuickBulkType(this.state.bulkSelectedIds, document.getElementById('points-bulk-type').value);
+        }
+        const ptBulkEdit = document.getElementById('points-bulk-edit-btn');
+        if (ptBulkEdit) {
+          ptBulkEdit.onclick = () => this.openBulkEditModal(this.state.bulkSelectedIds);
+        }
+        const ptBulkClear = document.getElementById('points-bulk-clear');
+        if (ptBulkClear) {
+          ptBulkClear.onclick = () => {
+            this.state.bulkSelectedIds.clear();
+            this.syncBulkSelectionUI('points', ptVisibleIds);
+          };
+        }
 
         this.bindListFullTitleBar(
           document.getElementById('points-matches-tbody'),
@@ -7976,12 +8402,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <span style="font-size:12px; color:var(--text-muted);">Click any effort to open the activity</span>
             </div>
             <div class="table-wrap" style="border:1px solid var(--border-hairline); border-radius:var(--radius-sm);">
+              ${this.renderBulkBarHtml('segments')}
               <div class="list-full-title-bar" id="segments-full-title-bar" aria-live="polite">
                 <span class="full-title-label">Full Title</span>
                 <span class="full-title-text">Hover an activity row to display long titles</span>
               </div>
               <table class="data-table">
                 <thead><tr>
+                  <th style="width:34px; cursor:default; text-align:center;"><input type="checkbox" id="segments-check-all" class="act-check-all" aria-label="Select all segment efforts" /></th>
                   <th>Rank</th>
                   <th>Date</th>
                   <th>Type</th>
@@ -7996,7 +8424,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 <tbody id="segments-efforts-tbody">
                   ${efforts.length ? efforts.map((e, idx) => {
                     const delta = pr ? e.duration - pr.duration : 0;
-                    return `<tr data-open-act="${Utils.escapeHtml(e.activity.id)}" data-hl-seg="${Utils.escapeHtml(seg.id)}" data-full-title="${Utils.escapeHtml(e.activity.title)}">
+                    const isSel = this.state.bulkSelectedIds.has(e.activity.id);
+                    return `<tr class="${isSel ? 'is-selected' : ''}" data-open-act="${Utils.escapeHtml(e.activity.id)}" data-hl-seg="${Utils.escapeHtml(seg.id)}" data-full-title="${Utils.escapeHtml(e.activity.title)}">
+                      <td class="act-check-cell"><input type="checkbox" class="act-row-check" data-act-select-id="${Utils.escapeHtml(e.activity.id)}" ${isSel ? 'checked' : ''} aria-label="Select ${Utils.escapeHtml(e.activity.title)}" /></td>
                       <td class="mono" style="font-weight:700;">${idx === 0 ? '🏆 1' : '#' + (idx + 1)}</td>
                       <td class="mono">${Utils.formatLocalDate(e.date)}</td>
                       <td>${Utils.catBadgeHtml(e.activity.type, e.activity.id)}</td>
@@ -8008,12 +8438,40 @@ svg.leaflet-image-layer.leaflet-interactive path {
                       <td class="num mono">${e.vam ? e.vam + ' m/h' : '—'}</td>
                       <td class="num mono">${e.avgHr ? e.avgHr + ' bpm' : '—'}</td>
                     </tr>`;
-                  }).join('') : '<tr><td colspan="10" style="text-align:center; padding:22px; color:var(--text-muted);">No efforts matched for the current category filter / tolerance.</td></tr>'}
+                  }).join('') : '<tr><td colspan="11" style="text-align:center; padding:22px; color:var(--text-muted);">No efforts matched for the current category filter / tolerance.</td></tr>'}
                 </tbody>
               </table>
             </div>
           </div>
         `;
+
+        const segVisibleIds = efforts.map(e => e.activity.id);
+        this.syncBulkSelectionUI('segments', segVisibleIds);
+        const segCheckAll = document.getElementById('segments-check-all');
+        if (segCheckAll) {
+          segCheckAll.onchange = (e) => {
+            segVisibleIds.forEach(id => {
+              if (e.target.checked) this.state.bulkSelectedIds.add(id);
+              else this.state.bulkSelectedIds.delete(id);
+            });
+            this.syncBulkSelectionUI('segments', segVisibleIds);
+          };
+        }
+        const segApplyType = document.getElementById('segments-bulk-apply-type');
+        if (segApplyType) {
+          segApplyType.onclick = () => this.applyQuickBulkType(this.state.bulkSelectedIds, document.getElementById('segments-bulk-type').value);
+        }
+        const segBulkEdit = document.getElementById('segments-bulk-edit-btn');
+        if (segBulkEdit) {
+          segBulkEdit.onclick = () => this.openBulkEditModal(this.state.bulkSelectedIds);
+        }
+        const segBulkClear = document.getElementById('segments-bulk-clear');
+        if (segBulkClear) {
+          segBulkClear.onclick = () => {
+            this.state.bulkSelectedIds.clear();
+            this.syncBulkSelectionUI('segments', segVisibleIds);
+          };
+        }
 
         this.bindListFullTitleBar(
           document.getElementById('segments-efforts-tbody'),
@@ -8266,6 +8724,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       updateFilesSelectionUI(visibleRows) {
         const selCount = this.state.filesSelectedIds.size;
+        const editBtn = document.getElementById('btn-files-bulk-edit');
+        if (editBtn) {
+          editBtn.textContent = `Bulk Edit (${selCount})`;
+          editBtn.disabled = selCount === 0;
+        }
         const delBtn = document.getElementById('btn-files-delete-selected');
         if (delBtn) {
           delBtn.textContent = `Delete Selected (${selCount})`;
@@ -9802,8 +10265,39 @@ svg.leaflet-image-layer.leaflet-interactive path {
         });
 
         document.getElementById('library-tbody').onclick = (e) => {
+          const checkCell = e.target.closest('.act-check-cell');
+          if (checkCell) {
+            e.stopPropagation();
+            const cb = checkCell.querySelector('.act-row-check');
+            if (!cb) return;
+            const clickedInput = e.target === cb;
+            const nextChecked = clickedInput ? cb.checked : !cb.checked;
+            const visibleIds = Array.from(document.querySelectorAll('#library-tbody .act-row-check')).map(x => x.dataset.actSelectId);
+            this.toggleActSelection(cb.dataset.actSelectId, nextChecked, visibleIds, e.shiftKey, 'library');
+            return;
+          }
           const tr = e.target.closest('tr[data-act-id]');
           if (tr) this.openActivity(tr.dataset.actId);
+        };
+
+        document.getElementById('library-check-all').onchange = (e) => {
+          const visibleIds = Array.from(document.querySelectorAll('#library-tbody .act-row-check')).map(x => x.dataset.actSelectId);
+          visibleIds.forEach(id => {
+            if (e.target.checked) this.state.bulkSelectedIds.add(id);
+            else this.state.bulkSelectedIds.delete(id);
+          });
+          this.syncBulkSelectionUI('library', visibleIds);
+        };
+        document.getElementById('library-bulk-apply-type').onclick = () => {
+          this.applyQuickBulkType(this.state.bulkSelectedIds, document.getElementById('library-bulk-type').value);
+        };
+        document.getElementById('library-bulk-edit-btn').onclick = () => {
+          this.openBulkEditModal(this.state.bulkSelectedIds);
+        };
+        document.getElementById('library-bulk-clear').onclick = () => {
+          const visibleIds = Array.from(document.querySelectorAll('#library-tbody .act-row-check')).map(x => x.dataset.actSelectId);
+          this.state.bulkSelectedIds.clear();
+          this.syncBulkSelectionUI('library', visibleIds);
         };
 
         // Activity Detail controls
@@ -10259,6 +10753,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.renderPointsView();
         };
         document.getElementById('point-detail-pane').onclick = (e) => {
+          const checkCell = e.target.closest('.act-check-cell');
+          if (checkCell) {
+            e.stopPropagation();
+            const cb = checkCell.querySelector('.act-row-check');
+            if (!cb) return;
+            const clickedInput = e.target === cb;
+            const nextChecked = clickedInput ? cb.checked : !cb.checked;
+            const visibleIds = Array.from(document.querySelectorAll('#points-matches-tbody .act-row-check')).map(x => x.dataset.actSelectId);
+            this.toggleActSelection(cb.dataset.actSelectId, nextChecked, visibleIds, e.shiftKey, 'points');
+            return;
+          }
           const tr = e.target.closest('tr[data-open-act]');
           if (tr) this.openActivity(tr.dataset.openAct, { pointId: tr.dataset.hlPoi });
         };
@@ -10270,6 +10775,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.renderSegmentsView();
         };
         document.getElementById('segment-detail-pane').onclick = (e) => {
+          const checkCell = e.target.closest('.act-check-cell');
+          if (checkCell) {
+            e.stopPropagation();
+            const cb = checkCell.querySelector('.act-row-check');
+            if (!cb) return;
+            const clickedInput = e.target === cb;
+            const nextChecked = clickedInput ? cb.checked : !cb.checked;
+            const visibleIds = Array.from(document.querySelectorAll('#segments-efforts-tbody .act-row-check')).map(x => x.dataset.actSelectId);
+            this.toggleActSelection(cb.dataset.actSelectId, nextChecked, visibleIds, e.shiftKey, 'segments');
+            return;
+          }
           const tr = e.target.closest('tr[data-open-act]');
           if (tr) this.openActivity(tr.dataset.openAct, { segmentId: tr.dataset.hlSeg });
         };
@@ -10322,6 +10838,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (!extraIds.length) return;
           if (!confirm(`Remove ${extraIds.length} duplicate file${extraIds.length === 1 ? '' : 's'} across ${dupGroupCount} group${dupGroupCount === 1 ? '' : 's'}, keeping 1 best copy per group (prefers FIT over GPX)? Your files on disk will not be modified.`)) return;
           await this.deleteFilesByIds(extraIds);
+        };
+        document.getElementById('btn-files-bulk-edit').onclick = () => {
+          if (!this.state.filesSelectedIds.size) return;
+          this.openBulkEditModal(this.state.filesSelectedIds);
         };
         document.getElementById('btn-files-delete-selected').onclick = async () => {
           const ids = [...this.state.filesSelectedIds];
