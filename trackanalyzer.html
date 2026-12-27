@@ -2331,6 +2331,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </div>
             <button class="btn btn-sm" id="btn-act-add-point">+ Point</button>
             <button class="btn btn-sm" id="btn-act-add-segment">+ Segment</button>
+            <button class="btn btn-sm" id="btn-act-repair-ele" title="Detect and smooth sudden jumps/spikes in the elevation profile and recalculate ascent/descent">Repair Elevation</button>
+            <button class="btn btn-sm hidden" id="btn-act-revert-ele" title="Restore the original unrepaired elevation profile">Revert Ele</button>
             <button class="btn btn-sm btn-danger" id="btn-act-delete" title="Remove this activity from library">Delete</button>
           </div>
         </div>
@@ -2425,6 +2427,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 <button class="btn btn-sm" data-series="cad">Cadence</button>
               </div>
               <div class="pane-toolbar-group">
+                <div class="segmented-control" id="chart-zoom-controls" title="Zoom graphs (also supports mouse wheel, Shift+wheel for Y, drag to zoom X, Shift+drag to pan, double-click to reset)">
+                  <button id="btn-chart-x-out" title="Zoom out X-axis">X−</button>
+                  <button id="btn-chart-x-in" title="Zoom in X-axis">X+</button>
+                  <button id="btn-chart-y-out" title="Zoom out Y-axis">Y−</button>
+                  <button id="btn-chart-y-in" title="Zoom in Y-axis">Y+</button>
+                  <button id="btn-chart-zoom-reset" title="Reset X and Y zoom">Reset</button>
+                </div>
                 <div class="segmented-control" id="chart-xaxis-toggle">
                   <button data-x="dist" class="active">Distance</button>
                   <button data-x="time">Time</button>
@@ -3423,6 +3432,140 @@ svg.leaflet-image-layer.leaflet-interactive path {
         return `${startBucket}|${distBucket}|${Number(lat0).toFixed(3)}|${Number(lon0).toFixed(3)}`;
       },
 
+      recomputeElevationMetrics(act) {
+        const t = act.track;
+        const n = t.ele.length;
+        let elevGain = 0, elevLoss = 0;
+        let minEle = Infinity, maxEle = -Infinity;
+        let lastEleRef = NaN;
+
+        for (let i = 0; i < n; i++) {
+          const e = t.ele[i];
+          if (Number.isFinite(e)) {
+            if (e < minEle) minEle = e;
+            if (e > maxEle) maxEle = e;
+            if (!Number.isFinite(lastEleRef)) {
+              lastEleRef = e;
+            } else {
+              const diff = e - lastEleRef;
+              if (diff >= 3.0) { elevGain += diff; lastEleRef = e; }
+              else if (diff <= -3.0) { elevLoss += -diff; lastEleRef = e; }
+            }
+          }
+          // Recompute grade over +/- 25m window
+          let back = i;
+          while (back > 0 && t.dist[i] - t.dist[back] < 25) back--;
+          let fwd = i;
+          while (fwd < n - 1 && t.dist[fwd] - t.dist[i] < 25) fwd++;
+          const dd = t.dist[fwd] - t.dist[back];
+          if (dd > 15 && Number.isFinite(t.ele[fwd]) && Number.isFinite(t.ele[back])) {
+            t.grade[i] = Math.max(-50, Math.min(50, ((t.ele[fwd] - t.ele[back]) / dd) * 100));
+          } else {
+            t.grade[i] = 0;
+          }
+        }
+
+        act.elevGain = Math.round(elevGain);
+        act.elevLoss = Math.round(elevLoss);
+        act.minEle = Number.isFinite(minEle) ? Math.round(minEle) : null;
+        act.maxEle = Number.isFinite(maxEle) ? Math.round(maxEle) : null;
+        act.splits = this.computeSplits(t.dist, t.ele, t.time, t.hr);
+      },
+
+      repairElevationProfile(act) {
+        const t = act.track;
+        const n = t.ele.length;
+        if (n < 5) return { fixedCount: 0, oldGain: act.elevGain, newGain: act.elevGain };
+
+        const oldGain = act.elevGain;
+        const oldLoss = act.elevLoss;
+        if (!act._origEleBackup) {
+          act._origEleBackup = new Float32Array(t.ele);
+        }
+
+        const ele = new Float32Array(t.ele);
+        const bad = new Uint8Array(n);
+
+        // Pass 1: physically impossible values & NaN
+        for (let i = 0; i < n; i++) {
+          const e = ele[i];
+          if (!Number.isFinite(e) || e < -420 || e > 8900) bad[i] = 1;
+        }
+
+        // Pass 2: Rolling-median Hampel outlier filter (preserves real mountain peaks/ridges, catches sudden spikes & dropouts)
+        const win = Math.min(12, Math.max(4, Math.floor(n / 40)));
+        const scratch = [];
+        for (let i = 0; i < n; i++) {
+          if (bad[i]) continue;
+          scratch.length = 0;
+          const lo = Math.max(0, i - win);
+          const hi = Math.min(n - 1, i + win);
+          for (let j = lo; j <= hi; j++) {
+            if (!bad[j] && Number.isFinite(ele[j])) scratch.push(ele[j]);
+          }
+          if (scratch.length < 5) continue;
+          scratch.sort((a, b) => a - b);
+          const med = scratch[scratch.length >> 1];
+          // Compute MAD (median absolute deviation)
+          const devs = scratch.map(v => Math.abs(v - med)).sort((a, b) => a - b);
+          const mad = devs[devs.length >> 1];
+          const thresh = Math.max(30, Math.min(85, mad * 4.2 + 18));
+          if (Math.abs(ele[i] - med) > thresh) {
+            bad[i] = 1;
+          }
+        }
+
+        // Pass 3: Catch sharp single-step vertical jumps (> 35m and > 130% grade)
+        let prevValid = -1;
+        for (let i = 0; i < n; i++) {
+          if (bad[i]) continue;
+          if (prevValid >= 0) {
+            const dEle = Math.abs(ele[i] - ele[prevValid]);
+            const dDist = Math.max(1, t.dist[i] - t.dist[prevValid]);
+            if (dEle > 35 && (dEle / dDist) > 1.3) {
+              bad[i] = 1;
+              continue;
+            }
+          }
+          prevValid = i;
+        }
+
+        let fixedCount = 0;
+        for (let i = 0; i < n; i++) if (bad[i]) fixedCount++;
+
+        if (fixedCount === 0) {
+          return { fixedCount: 0, oldGain, newGain: act.elevGain, oldLoss, newLoss: act.elevLoss };
+        }
+
+        // Pass 4: Distance-weighted linear interpolation across all flagged points
+        let i = 0;
+        while (i < n) {
+          if (!bad[i]) { i++; continue; }
+          const start = i;
+          while (i < n && bad[i]) i++;
+          const end = i - 1;
+          const left = start - 1;
+          const right = i < n ? i : -1;
+
+          if (left >= 0 && right >= 0) {
+            const dSpan = Math.max(1e-3, t.dist[right] - t.dist[left]);
+            const eL = ele[left], eR = ele[right];
+            for (let k = start; k <= end; k++) {
+              const frac = (t.dist[k] - t.dist[left]) / dSpan;
+              ele[k] = eL + (eR - eL) * Math.max(0, Math.min(1, frac));
+            }
+          } else if (left >= 0) {
+            for (let k = start; k <= end; k++) ele[k] = ele[left];
+          } else if (right >= 0) {
+            for (let k = start; k <= end; k++) ele[k] = ele[right];
+          }
+        }
+
+        t.ele = ele;
+        this.recomputeElevationMetrics(act);
+        return { fixedCount, oldGain, newGain: act.elevGain, oldLoss, newLoss: act.elevLoss };
+      },
+
       computeSplits(dist, ele, time, hr) {
         const splits = [];
         const n = dist.length;
@@ -4016,8 +4159,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
         for (let i = 0; i < n; i++) {
           xArr[i] = xMode === 'dist' ? t.dist[i] / 1000 : (Number.isFinite(t.time[i]) ? (t.time[i] - t0) / 60000 : i);
         }
-        const xMin = xArr[0];
-        const xMax = Math.max(xMin + 0.001, xArr[n - 1]);
+        const fullXMin = xArr[0];
+        const fullXMax = Math.max(fullXMin + 0.001, xArr[n - 1]);
+        const xz = opts.xZoom || [0, 1];
+        const xMin = fullXMin + xz[0] * (fullXMax - fullXMin);
+        const xMax = Math.max(xMin + 0.0005, fullXMin + xz[1] * (fullXMax - fullXMin));
+        const yZoom = Math.max(0.4, Math.min(12, opts.yZoom || 1));
 
         // Build active series list
         const seriesDefs = [
@@ -4051,15 +4198,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
           .map(s => {
             const data = s.getData();
             let min = Infinity, max = -Infinity, valid = 0;
+            let fMin = Infinity, fMax = -Infinity, fValid = 0;
             for (let i = 0; i < n; i++) {
               const v = data[i];
               if (Number.isFinite(v)) {
-                if (v < min) min = v;
-                if (v > max) max = v;
-                valid++;
+                if (v < fMin) fMin = v;
+                if (v > fMax) fMax = v;
+                fValid++;
+                if (xArr[i] >= xMin && xArr[i] <= xMax) {
+                  if (v < min) min = v;
+                  if (v > max) max = v;
+                  valid++;
+                }
               }
             }
-            return valid > 2 ? { ...s, data, min, max } : null;
+            if (fValid <= 2) return null;
+            if (valid < 2) { min = fMin; max = fMax; }
+            return { ...s, data, min, max };
           })
           .filter(Boolean);
 
@@ -4083,8 +4238,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const top = padT + pIdx * (panelH + gap);
           const bottom = top + panelH;
           const span = Math.max(1e-3, s.max - s.min);
-          const padMin = s.min - span * 0.08;
-          const padMax = s.max + span * 0.08;
+          const mid = (s.min + s.max) * 0.5;
+          const halfSpan = (span * 0.58) / yZoom;
+          const padMin = mid - halfSpan;
+          const padMax = mid + halfSpan;
 
           const yToPx = (val) => {
             const norm = (val - padMin) / (padMax - padMin);
@@ -4107,11 +4264,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
             ctx.fillText(lbl, padL - 6, gy + 3);
           }
 
-          // Series label tag
-          ctx.fillStyle = s.color;
-          ctx.font = '600 11px Inter, sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(`${s.label} (${s.unit})`, padL + 6, top + 12);
+          // Clip drawing strictly to panel bounds so zoomed data never overflows
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(padL, top, plotW, panelH);
+          ctx.clip();
 
           // Segment selection highlight band
           if (opts.segmentRange) {
@@ -4125,6 +4282,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
             ctx.moveTo(sx0, top); ctx.lineTo(sx0, bottom);
             ctx.moveTo(sx1, top); ctx.lineTo(sx1, bottom);
             ctx.stroke();
+          }
+
+          // Drag-to-zoom selection highlight band
+          if (opts.zoomDragPx) {
+            const zx0 = Math.min(opts.zoomDragPx[0], opts.zoomDragPx[1]);
+            const zx1 = Math.max(opts.zoomDragPx[0], opts.zoomDragPx[1]);
+            ctx.fillStyle = 'rgba(30, 93, 166, 0.14)';
+            ctx.fillRect(zx0, top, zx1 - zx0, panelH);
+            ctx.strokeStyle = '#1e5da6';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(zx0, top, zx1 - zx0, panelH);
           }
 
           // Area fill (Elevation)
@@ -4177,6 +4345,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
               ctx.strokeStyle = tc.surface; ctx.lineWidth = 1.5; ctx.stroke();
             }
           }
+
+          ctx.restore();
+
+          // Series label tag (drawn after restore so always crisp)
+          ctx.fillStyle = s.color;
+          ctx.font = '600 11px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(`${s.label} (${s.unit})`, padL + 6, top + 12);
         });
 
         // X-axis ticks
@@ -4187,11 +4363,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
         for (let i = 0; i <= ticks; i++) {
           const xv = xMin + (i / ticks) * (xMax - xMin);
           const px = xToPx(xv);
-          const lbl = xMode === 'dist' ? xv.toFixed(1) + ' km' : Utils.formatDuration(xv * 60);
+          const lbl = xMode === 'dist' ? xv.toFixed(xMax - xMin < 2 ? 2 : 1) + ' km' : Utils.formatDuration(xv * 60);
           ctx.fillText(lbl, px, h - 7);
         }
 
-        return { padL, padR, plotW, xMin, xMax, xArr };
+        return { padL, padR, plotW, xMin, xMax, fullXMin, fullXMax, xArr };
       },
 
       drawSegmentTrendChart(canvas, efforts) {
@@ -4837,6 +5013,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         activitySubTab: 'splits',
         chartSeries: new Set(['ele', 'pace', 'hr']),
         chartXMode: 'dist',
+        chartXZoom: [0, 1],
+        chartYZoom: 1,
         mapColorMode: 'category',
         mapBaseLayer: 'opentopo',
         mapGrayscale: false,
@@ -5506,6 +5684,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.state.highlightSegmentId = opts.segmentId || null;
         this.state.addPointMode = false;
         this.state.addSegmentMode = false;
+        this.state.chartXZoom = [0, 1];
+        this.state.chartYZoom = 1;
         this.switchView('activity');
       },
 
@@ -5519,6 +5699,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         document.getElementById('detail-type-select').value = act.type;
         document.getElementById('detail-title-input').value = act.title;
+        const revertBtn = document.getElementById('btn-act-revert-ele');
+        if (revertBtn) revertBtn.classList.toggle('hidden', !act._origEleBackup);
         document.getElementById('detail-meta-strip').innerHTML = `
           <span><strong>Start:</strong> <span class="mono">${Utils.formatDateTime(act.startTime)}</span></span>
           <span><strong>End:</strong> <span class="mono">${Utils.formatDateTime(act.endTime)}</span></span>
@@ -5677,16 +5859,46 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
       },
 
-      renderActivityChart(hoverIdx = null) {
+      renderActivityChart(hoverIdx = null, zoomDragPx = null) {
         const act = this.getSelectedActivity();
         if (!act) return;
         const canvas = document.getElementById('activity-chart');
         this.chartMeta = ChartEngine.drawActivityChart(canvas, act, {
           series: this.state.chartSeries,
           xMode: this.state.chartXMode,
+          xZoom: this.state.chartXZoom,
+          yZoom: this.state.chartYZoom,
+          zoomDragPx,
           hoverIdx,
           segmentRange: this.state.addSegmentMode ? this.state.segmentRangeIdx : null
         });
+        const isZoomed = this.state.chartXZoom[0] > 0.001 || this.state.chartXZoom[1] < 0.999 || Math.abs(this.state.chartYZoom - 1) > 0.01;
+        const resetBtn = document.getElementById('btn-chart-zoom-reset');
+        if (resetBtn) resetBtn.classList.toggle('active', isZoomed);
+      },
+
+      zoomActivityChartX(factor, anchorFrac = 0.5) {
+        const [z0, z1] = this.state.chartXZoom;
+        const span = z1 - z0;
+        const newSpan = Math.max(0.015, Math.min(1, span * factor));
+        const anchor = z0 + anchorFrac * span;
+        let n0 = anchor - anchorFrac * newSpan;
+        let n1 = n0 + newSpan;
+        if (n0 < 0) { n1 -= n0; n0 = 0; }
+        if (n1 > 1) { n0 -= (n1 - 1); n1 = 1; }
+        this.state.chartXZoom = [Math.max(0, n0), Math.min(1, n1)];
+        this.renderActivityChart();
+      },
+
+      zoomActivityChartY(factor) {
+        this.state.chartYZoom = Math.max(0.4, Math.min(10, +(this.state.chartYZoom * factor).toFixed(3)));
+        this.renderActivityChart();
+      },
+
+      resetActivityChartZoom() {
+        this.state.chartXZoom = [0, 1];
+        this.state.chartYZoom = 1;
+        this.renderActivityChart();
       },
 
       updateSegmentPreview() {
@@ -7151,9 +7363,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.renderActivityChart();
         };
 
-        // Synchronized Chart Hover + Drag Segment Selection
+        document.getElementById('btn-chart-x-in').onclick = () => this.zoomActivityChartX(0.55, 0.5);
+        document.getElementById('btn-chart-x-out').onclick = () => this.zoomActivityChartX(1.8, 0.5);
+        document.getElementById('btn-chart-y-in').onclick = () => this.zoomActivityChartY(1.35);
+        document.getElementById('btn-chart-y-out').onclick = () => this.zoomActivityChartY(1 / 1.35);
+        document.getElementById('btn-chart-zoom-reset').onclick = () => this.resetActivityChartZoom();
+
+        // Synchronized Chart Hover + Drag Segment Selection + X/Y Zoom & Pan
         const chartCanvas = document.getElementById('activity-chart');
         const tooltip = document.getElementById('activity-chart-tooltip');
+
+        let draggingZoom = false;
+        let zoomStartPx = 0;
+        let zoomCurPx = 0;
+        let panningZoom = false;
+        let panStartPx = 0;
+        let panStartRange = [0, 1];
 
         const pxToTrackIdx = (clientX) => {
           if (!this.chartMeta) return null;
@@ -7171,23 +7396,99 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return lo;
         };
 
+        chartCanvas.addEventListener('wheel', (e) => {
+          if (!this.chartMeta) return;
+          e.preventDefault();
+          if (e.shiftKey) {
+            this.zoomActivityChartY(e.deltaY < 0 ? 1.2 : 1 / 1.2);
+          } else {
+            const rect = chartCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const anchorFrac = Math.max(0, Math.min(1, (x - this.chartMeta.padL) / this.chartMeta.plotW));
+            this.zoomActivityChartX(e.deltaY < 0 ? 0.78 : 1.28, anchorFrac);
+          }
+        }, { passive: false });
+
+        chartCanvas.addEventListener('dblclick', () => {
+          this.resetActivityChartZoom();
+        });
+
         chartCanvas.addEventListener('mousedown', (e) => {
-          if (!this.state.addSegmentMode) return;
-          const idx = pxToTrackIdx(e.clientX);
-          if (idx == null) return;
-          this.draggingSegment = true;
-          this.dragAnchorIdx = idx;
-          this.state.segmentRangeIdx = [idx, idx];
+          if (!this.chartMeta) return;
+          const rect = chartCanvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          if (x < this.chartMeta.padL || x > this.chartMeta.padL + this.chartMeta.plotW) return;
+
+          if (this.state.addSegmentMode) {
+            const idx = pxToTrackIdx(e.clientX);
+            if (idx == null) return;
+            this.draggingSegment = true;
+            this.dragAnchorIdx = idx;
+            this.state.segmentRangeIdx = [idx, idx];
+            return;
+          }
+
+          if (e.shiftKey && (this.state.chartXZoom[1] - this.state.chartXZoom[0]) < 0.999) {
+            panningZoom = true;
+            panStartPx = x;
+            panStartRange = [...this.state.chartXZoom];
+            return;
+          }
+
+          draggingZoom = true;
+          zoomStartPx = x;
+          zoomCurPx = x;
         });
 
         window.addEventListener('mouseup', () => {
           this.draggingSegment = false;
+          panningZoom = false;
+          if (draggingZoom) {
+            draggingZoom = false;
+            if (this.chartMeta && Math.abs(zoomCurPx - zoomStartPx) >= 12) {
+              const { padL, plotW } = this.chartMeta;
+              const f0 = Math.max(0, Math.min(1, (Math.min(zoomStartPx, zoomCurPx) - padL) / plotW));
+              const f1 = Math.max(0, Math.min(1, (Math.max(zoomStartPx, zoomCurPx) - padL) / plotW));
+              const [z0, z1] = this.state.chartXZoom;
+              const span = z1 - z0;
+              const n0 = z0 + f0 * span;
+              const n1 = z0 + f1 * span;
+              if (n1 - n0 >= 0.01) {
+                this.state.chartXZoom = [n0, n1];
+              }
+            }
+            this.renderActivityChart();
+          }
         });
 
         chartCanvas.addEventListener('mousemove', (e) => {
           const act = this.getSelectedActivity();
+          if (!act || !this.chartMeta) return;
+          const rect = chartCanvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+
+          if (panningZoom) {
+            const { plotW } = this.chartMeta;
+            const span = panStartRange[1] - panStartRange[0];
+            const deltaFrac = -((x - panStartPx) / plotW) * span;
+            let n0 = panStartRange[0] + deltaFrac;
+            let n1 = n0 + span;
+            if (n0 < 0) { n0 = 0; n1 = span; }
+            if (n1 > 1) { n1 = 1; n0 = 1 - span; }
+            this.state.chartXZoom = [n0, n1];
+            this.renderActivityChart();
+            return;
+          }
+
+          if (draggingZoom) {
+            zoomCurPx = Math.max(this.chartMeta.padL, Math.min(this.chartMeta.padL + this.chartMeta.plotW, x));
+            tooltip.style.display = 'none';
+            this.renderActivityChart(null, [zoomStartPx, zoomCurPx]);
+            return;
+          }
+
           const idx = pxToTrackIdx(e.clientX);
-          if (!act || idx == null) {
+          if (idx == null) {
             tooltip.style.display = 'none';
             return;
           }
@@ -7210,12 +7511,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (this.maps.activity && this.maps.hoverMarker) {
             this.maps.hoverMarker.setLatLng([t.lat[idx], t.lon[idx]]);
             if (!this.maps.activity.hasLayer(this.maps.hoverMarker)) {
-              this.maps.hoverMarker.addTo(this.maps.activity);
+              this.maps.activity.addTo ? this.maps.hoverMarker.addTo(this.maps.activity) : this.maps.hoverMarker.addTo(this.maps.activity);
             }
           }
 
           // Update tooltip
-          const rect = chartCanvas.getBoundingClientRect();
           const elapsed = Number.isFinite(t.time[idx]) && Number.isFinite(t.time[0]) ? (t.time[idx] - t.time[0]) / 1000 : null;
           const spd = Number.isFinite(t.speed[idx]) ? t.speed[idx] * 3.6 : null;
           const pace = Number.isFinite(t.speed[idx]) && t.speed[idx] > 0.35 ? 1000 / t.speed[idx] : null;
@@ -7234,12 +7534,38 @@ svg.leaflet-image-layer.leaflet-interactive path {
         });
 
         chartCanvas.addEventListener('mouseleave', () => {
+          if (draggingZoom || panningZoom) return;
           tooltip.style.display = 'none';
           this.renderActivityChart(null);
           if (this.maps.activity && this.maps.hoverMarker && this.maps.activity.hasLayer(this.maps.hoverMarker)) {
             this.maps.activity.removeLayer(this.maps.hoverMarker);
           }
         });
+
+        // Repair & Revert Elevation Profile
+        document.getElementById('btn-act-repair-ele').onclick = async () => {
+          const act = this.getSelectedActivity();
+          if (!act) return;
+          const res = Analytics.repairElevationProfile(act);
+          if (res.fixedCount === 0) {
+            this.toast('No sudden elevation spikes or jumps detected in this track.');
+            return;
+          }
+          await Storage.put('activities', act);
+          this.renderActivityDetail();
+          this.toast(`Repaired ${res.fixedCount} elevation spike${res.fixedCount === 1 ? '' : 's'} · Ascent +${res.newGain} m (was +${res.oldGain} m)`);
+        };
+
+        document.getElementById('btn-act-revert-ele').onclick = async () => {
+          const act = this.getSelectedActivity();
+          if (!act || !act._origEleBackup) return;
+          act.track.ele = new Float32Array(act._origEleBackup);
+          delete act._origEleBackup;
+          Analytics.recomputeElevationMetrics(act);
+          await Storage.put('activities', act);
+          this.renderActivityDetail();
+          this.toast('Restored original elevation profile');
+        };
 
         // Activity Add Point flow
         document.getElementById('btn-act-add-point').onclick = () => {
