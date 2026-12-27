@@ -5082,6 +5082,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
         this.updateBadges();
         this.renderLibrary();
+        setTimeout(() => this.checkExportReminder(), 1200);
+        setInterval(() => this.checkExportReminder(), 15 * 60 * 1000);
       },
 
       loadTheme() {
@@ -5427,10 +5429,21 @@ svg.leaflet-image-layer.leaflet-interactive path {
             else knownPathNoSize.add(a.relativePath);
           }
         }
+        const stripRoot = (p) => {
+          if (!p) return '';
+          const norm = String(p).replace(/\\/g, '/');
+          const idx = norm.indexOf('/');
+          return idx >= 0 ? norm.slice(idx + 1) : norm;
+        };
+
         const deletedPathSet = new Set();
+        const deletedSubPathSet = new Set();
         const deletedNameSizeSet = new Set();
         for (const d of this.state.deletedFiles) {
-          if (d.relativePath) deletedPathSet.add(d.relativePath);
+          if (d.relativePath) {
+            deletedPathSet.add(d.relativePath);
+            deletedSubPathSet.add(stripRoot(d.relativePath));
+          }
           if (d.fileName && d.fileSize != null) deletedNameSizeSet.add(`${d.fileName}|${d.fileSize}`);
         }
 
@@ -5439,7 +5452,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         let skippedDeleted = 0;
         for (const entry of supported) {
           const rel = entry.relativePath || entry.file.name;
-          if (deletedPathSet.has(rel) || deletedNameSizeSet.has(`${entry.file.name}|${entry.file.size}`)) {
+          const sub = stripRoot(rel);
+          if (deletedPathSet.has(rel) || (sub && deletedSubPathSet.has(sub)) || deletedNameSizeSet.has(`${entry.file.name}|${entry.file.size}`)) {
             skippedDeleted++;
           } else if (knownPathSize.has(`${rel}|${entry.file.size}`) || knownPathNoSize.has(rel)) {
             skippedDup++;
@@ -5502,7 +5516,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               skippedDup++;
             } else {
               // Apply any saved edits from trackanalyzer.state.json
-              const edit = this.state.pendingEdits[cKey] || this.state.pendingEdits['path:' + act.relativePath];
+              const edit = this.lookupActivityEdit(act);
               if (edit && this.applySingleEditToActivity(act, edit)) {
                 restoredEdits++;
               }
@@ -7122,36 +7136,160 @@ svg.leaflet-image-layer.leaflet-interactive path {
         };
       },
 
+      stripRootPath(p) {
+        if (!p) return '';
+        const norm = String(p).replace(/\\/g, '/');
+        const idx = norm.indexOf('/');
+        return idx >= 0 ? norm.slice(idx + 1) : norm;
+      },
+
+      lookupActivityEdit(act) {
+        const pe = this.state.pendingEdits;
+        if (!pe || !act) return null;
+        const cKey = Analytics.contentKey(act);
+        if (pe[cKey]) return pe[cKey];
+        if (act.relativePath && pe['path:' + act.relativePath]) return pe['path:' + act.relativePath];
+        const sub = this.stripRootPath(act.relativePath || act.fileName);
+        if (sub && pe['sub:' + sub]) return pe['sub:' + sub];
+        if (act.fileName && act.fileSize != null && pe['ns:' + act.fileName + '|' + act.fileSize]) {
+          return pe['ns:' + act.fileName + '|' + act.fileSize];
+        }
+        if (act.fileName && pe['fn:' + act.fileName]) return pe['fn:' + act.fileName];
+        return null;
+      },
+
+      getExportReminder() {
+        try {
+          const raw = localStorage.getItem('ta_export_rem');
+          if (raw) {
+            const r = JSON.parse(raw);
+            return {
+              intervalDays: Number.isFinite(r.intervalDays) ? r.intervalDays : 0,
+              lastExportTs: Number.isFinite(r.lastExportTs) ? r.lastExportTs : 0,
+              snoozeUntilTs: Number.isFinite(r.snoozeUntilTs) ? r.snoozeUntilTs : 0
+            };
+          }
+        } catch {}
+        return { intervalDays: 0, lastExportTs: 0, snoozeUntilTs: 0 };
+      },
+
+      saveExportReminder(patch) {
+        const cur = this.getExportReminder();
+        const next = { ...cur, ...patch };
+        localStorage.setItem('ta_export_rem', JSON.stringify(next));
+        return next;
+      },
+
+      checkExportReminder() {
+        if (!this.state.activities.length) return;
+        const modalOpen = !document.getElementById('modal-root').classList.contains('hidden');
+        if (modalOpen) return;
+        const rem = this.getExportReminder();
+        if (!rem.intervalDays || rem.intervalDays <= 0) return;
+        const now = Date.now();
+        if (rem.snoozeUntilTs && now < rem.snoozeUntilTs) return;
+        const intervalMs = rem.intervalDays * 86400000;
+        if (!rem.lastExportTs || (now - rem.lastExportTs) >= intervalMs) {
+          this.openExportReminderModal(rem);
+        }
+      },
+
+      openExportReminderModal(rem) {
+        const lastStr = rem.lastExportTs
+          ? `${Utils.formatDateTime(rem.lastExportTs)} (${Math.floor((Date.now() - rem.lastExportTs) / 86400000)} day(s) ago)`
+          : 'Never exported yet';
+        this.showModal(
+          'Time to Back Up Your TrackAnalyzer State',
+          `
+            <p style="margin:0; color:var(--text-secondary); font-size:13px;">
+              Your export reminder is set to every <strong>${rem.intervalDays} day${rem.intervalDays === 1 ? '' : 's'}</strong>.
+              Exporting <code>trackanalyzer.state.json</code> into your tracks folder preserves all titles, categories, elevation repairs, duplicate removals, points, and segments.
+            </p>
+            <div class="mono" style="font-size:12px; color:var(--text-muted); background:var(--bg-subtle); padding:8px 10px; border-radius:var(--radius-sm);">
+              Last exported: ${lastStr}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button class="btn btn-primary" id="m-rem-save">Save State File to Tracks Folder</button>
+              <button class="btn" id="m-rem-download">Download State File (trackanalyzer.state.json)</button>
+            </div>
+          `,
+          `
+            <button class="btn" id="m-rem-snooze">Remind Me Tomorrow</button>
+            <button class="btn btn-ghost" id="m-rem-dismiss">Dismiss</button>
+          `
+        );
+        document.getElementById('m-rem-save').onclick = async () => {
+          this.closeModal();
+          await this.saveStateToFolderOrDownload(false);
+        };
+        document.getElementById('m-rem-download').onclick = async () => {
+          this.closeModal();
+          await this.saveStateToFolderOrDownload(true);
+        };
+        document.getElementById('m-rem-snooze').onclick = () => {
+          this.saveExportReminder({ snoozeUntilTs: Date.now() + 86400000 });
+          this.closeModal();
+          this.toast('Reminder snoozed for 24 hours');
+        };
+        document.getElementById('m-rem-dismiss').onclick = () => {
+          this.saveExportReminder({ snoozeUntilTs: Date.now() + 86400000 });
+          this.closeModal();
+        };
+      },
+
       buildStateExport() {
-        const activityEdits = { ...(this.state.pendingEdits || {}) };
+        const activityEdits = {};
+        const keptFiles = [];
+
+        // Carry forward any pendingEdits for files not currently loaded
+        if (this.state.pendingEdits) {
+          for (const [k, v] of Object.entries(this.state.pendingEdits)) {
+            if (!k.startsWith('path:') && !k.startsWith('sub:') && !k.startsWith('ns:') && !k.startsWith('fn:')) {
+              activityEdits[k] = v;
+            }
+          }
+        }
+
+        // Export title, category, and any elevation repair for EVERY activity in the curated library
+        // (ensures edits made before tracking flags existed also transfer 100% reliably!)
         for (const a of this.state.activities) {
-          const hasEdit = a._editedTitle || a._editedType || a._repairedEle || !!a._origEleBackup;
-          if (!hasEdit) continue;
           const cKey = Analytics.contentKey(a);
           const rec = {
             relativePath: a.relativePath || a.fileName,
+            fileName: a.fileName,
+            fileSize: a.fileSize ?? null,
             title: a.title,
             type: a.type
           };
           if (a._repairedEle || a._origEleBackup) {
-            // Compact 0.1m precision elevation array for repaired tracks
             rec.repairedEle = Array.from(a.track.ele, v => Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
           }
           activityEdits[cKey] = rec;
+          keptFiles.push({
+            contentKey: cKey,
+            relativePath: a.relativePath || a.fileName,
+            subPath: this.stripRootPath(a.relativePath || a.fileName),
+            fileName: a.fileName,
+            fileSize: a.fileSize ?? null
+          });
         }
+
+        const rem = this.getExportReminder();
         return {
-          schemaVersion: 2,
+          schemaVersion: 3,
           app: 'TrackAnalyzer',
           exportedAt: new Date().toISOString(),
           points: this.state.points,
           segments: this.state.segments,
           deletedFiles: this.state.deletedFiles,
+          keptFiles,
           activityEdits,
           preferences: {
             theme: localStorage.getItem('ta_theme') || 'light',
             mapBaseLayer: this.state.mapBaseLayer,
             mapGrayscale: this.state.mapGrayscale,
-            mapView: this.getSavedMapView()
+            mapView: this.getSavedMapView(),
+            exportReminderDays: rem.intervalDays || 0
           }
         };
       },
@@ -7225,7 +7363,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
         }
 
-        // 3. Merge deletedFiles & remove any matching already-imported files
+        // 3. Merge deletedFiles & remove any matching already-imported files (cross-browser path safe)
         if (Array.isArray(data.deletedFiles) && data.deletedFiles.length) {
           const seen = new Set(this.state.deletedFiles.map(d => `${d.relativePath || ''}|${d.fileName || ''}|${d.fileSize ?? ''}`));
           for (const d of data.deletedFiles) {
@@ -7234,11 +7372,21 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
           try { await Storage.putMeta('deletedFiles', this.state.deletedFiles); } catch {}
 
-          const delPaths = new Set(this.state.deletedFiles.map(d => d.relativePath).filter(Boolean));
-          const delNameSizes = new Set(this.state.deletedFiles.filter(d => d.fileName && d.fileSize != null).map(d => `${d.fileName}|${d.fileSize}`));
+          const delPaths = new Set();
+          const delSubPaths = new Set();
+          const delNameSizes = new Set();
+          for (const d of this.state.deletedFiles) {
+            if (d.relativePath) {
+              delPaths.add(d.relativePath);
+              delSubPaths.add(this.stripRootPath(d.relativePath));
+            }
+            if (d.fileName && d.fileSize != null) delNameSizes.add(`${d.fileName}|${d.fileSize}`);
+          }
           const toRemoveIds = [];
           for (const a of this.state.activities) {
-            if (delPaths.has(a.relativePath) || (a.fileSize != null && delNameSizes.has(`${a.fileName}|${a.fileSize}`))) {
+            const sub = this.stripRootPath(a.relativePath || a.fileName);
+            if (delPaths.has(a.relativePath) || (sub && delSubPaths.has(sub)) ||
+                (a.fileSize != null && delNameSizes.has(`${a.fileName}|${a.fileSize}`))) {
               toRemoveIds.push(a.id);
             }
           }
@@ -7246,22 +7394,88 @@ svg.leaflet-image-layer.leaflet-interactive path {
             const remSet = new Set(toRemoveIds);
             this.state.activities = this.state.activities.filter(a => !remSet.has(a.id));
             await Storage.deleteMany('activities', toRemoveIds);
-            removedCount = toRemoveIds.length;
+            removedCount += toRemoveIds.length;
+          }
+        }
+
+        // 3b. Reconcile against keptFiles (handles duplicates/removals done in another browser even before deletedFiles tracking)
+        if (Array.isArray(data.keptFiles) && data.keptFiles.length && this.state.activities.length) {
+          const keptKeys = new Set(data.keptFiles.map(k => k.contentKey).filter(Boolean));
+          const keptPaths = new Set(data.keptFiles.map(k => k.relativePath).filter(Boolean));
+          const keptSubs = new Set(data.keptFiles.map(k => k.subPath || this.stripRootPath(k.relativePath)).filter(Boolean));
+          const keptNames = new Set(data.keptFiles.map(k => k.fileName).filter(Boolean));
+
+          // Always resolve duplicate groups in favor of the exact file kept in the state file
+          const byKey = new Map();
+          for (const a of this.state.activities) {
+            const ck = Analytics.contentKey(a);
+            if (!byKey.has(ck)) byKey.set(ck, []);
+            byKey.get(ck).push(a);
+          }
+          const dupRemoveIds = [];
+          for (const [ck, list] of byKey.entries()) {
+            if (list.length <= 1) continue;
+            // Keep the one that matches keptPaths/keptSubs/keptNames if present, otherwise first
+            const preferred = list.find(a =>
+              keptPaths.has(a.relativePath) ||
+              keptSubs.has(this.stripRootPath(a.relativePath || a.fileName)) ||
+              keptNames.has(a.fileName)
+            ) || list[0];
+            for (const a of list) {
+              if (a.id !== preferred.id) dupRemoveIds.push(a.id);
+            }
+          }
+          if (dupRemoveIds.length) {
+            const remSet = new Set(dupRemoveIds);
+            const removedActs = this.state.activities.filter(a => remSet.has(a.id));
+            await this.recordDeletedActivities(removedActs);
+            this.state.activities = this.state.activities.filter(a => !remSet.has(a.id));
+            await Storage.deleteMany('activities', dupRemoveIds);
+            removedCount += dupRemoveIds.length;
+          }
+
+          // Check for extra activities present in this browser that were NOT in the exported state file
+          if (!silent) {
+            const unmatched = this.state.activities.filter(a => {
+              const ck = Analytics.contentKey(a);
+              const sub = this.stripRootPath(a.relativePath || a.fileName);
+              return !keptKeys.has(ck) && !keptPaths.has(a.relativePath) && !keptSubs.has(sub);
+            });
+            if (unmatched.length > 0 && unmatched.length < this.state.activities.length) {
+              if (confirm(`Found ${unmatched.length} activit${unmatched.length === 1 ? 'y' : 'ies'} in this browser that are not in the exported state file (e.g. previously deleted in the other browser). Remove them to match the exported library?`)) {
+                const uIds = unmatched.map(a => a.id);
+                const uSet = new Set(uIds);
+                await this.recordDeletedActivities(unmatched);
+                this.state.activities = this.state.activities.filter(a => !uSet.has(a.id));
+                await Storage.deleteMany('activities', uIds);
+                removedCount += uIds.length;
+              }
+            }
           }
         }
 
         // 4. Store & apply activityEdits (titles, categories, repaired elevation profiles)
         if (data.activityEdits && typeof data.activityEdits === 'object') {
           for (const [k, edit] of Object.entries(data.activityEdits)) {
+            if (!edit || typeof edit !== 'object') continue;
             this.state.pendingEdits[k] = edit;
-            if (edit.relativePath) this.state.pendingEdits['path:' + edit.relativePath] = edit;
+            if (edit.relativePath) {
+              this.state.pendingEdits['path:' + edit.relativePath] = edit;
+              const sub = this.stripRootPath(edit.relativePath);
+              if (sub) this.state.pendingEdits['sub:' + sub] = edit;
+            }
+            if (edit.fileName && edit.fileSize != null) {
+              this.state.pendingEdits['ns:' + edit.fileName + '|' + edit.fileSize] = edit;
+            }
+            if (edit.fileName) {
+              this.state.pendingEdits['fn:' + edit.fileName] = edit;
+            }
           }
           try { await Storage.putMeta('pendingEdits', this.state.pendingEdits); } catch {}
 
           const modifiedActs = [];
           for (const act of this.state.activities) {
-            const cKey = Analytics.contentKey(act);
-            const edit = this.state.pendingEdits[cKey] || this.state.pendingEdits['path:' + act.relativePath];
+            const edit = this.lookupActivityEdit(act);
             if (edit && this.applySingleEditToActivity(act, edit)) {
               modifiedActs.push(act);
               editsApplied++;
@@ -7272,7 +7486,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
         }
 
-        // 5. Restore UI & map preferences
+        // 5. Restore UI, map & reminder preferences
         if (data.preferences) {
           const pr = data.preferences;
           if (pr.theme === 'dark' || pr.theme === 'light') {
@@ -7288,6 +7502,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (pr.mapView && Number.isFinite(pr.mapView.lat) && Number.isFinite(pr.mapView.lng) && Number.isFinite(pr.mapView.zoom)) {
             localStorage.setItem('ta_map_view', JSON.stringify(pr.mapView));
           }
+          if (Number.isFinite(pr.exportReminderDays) && pr.exportReminderDays >= 0) {
+            this.saveExportReminder({ intervalDays: pr.exportReminderDays });
+          }
         }
 
         this.updateBadges();
@@ -7300,7 +7517,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           else if (this.state.activeView === 'activity') this.renderActivityDetail();
           const summary = [];
           if (editsApplied) summary.push(`${editsApplied} activity edit${editsApplied === 1 ? '' : 's'} applied`);
-          if (removedCount) summary.push(`${removedCount} deleted duplicate${removedCount === 1 ? '' : 's'} removed`);
+          if (removedCount) summary.push(`${removedCount} removed/duplicate file${removedCount === 1 ? '' : 's'} cleaned`);
           if (ptsAdded) summary.push(`${ptsAdded} point${ptsAdded === 1 ? '' : 's'}`);
           if (segsAdded) summary.push(`${segsAdded} segment${segsAdded === 1 ? '' : 's'}`);
           this.toast(summary.length ? `Restored state: ${summary.join(' · ')}` : 'State file loaded (will also apply to future folder imports)');
@@ -7320,6 +7537,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 const writable = await fileHandle.createWritable();
                 await writable.write(payload);
                 await writable.close();
+                this.saveExportReminder({ lastExportTs: Date.now(), snoozeUntilTs: 0 });
                 this.toast(`Saved trackanalyzer.state.json directly into "${handle.name}"`);
                 return;
               }
@@ -7336,31 +7554,81 @@ svg.leaflet-image-layer.leaflet-interactive path {
         a.download = 'trackanalyzer.state.json';
         a.click();
         URL.revokeObjectURL(url);
+        this.saveExportReminder({ lastExportTs: Date.now(), snoozeUntilTs: 0 });
         this.toast('Downloaded trackanalyzer.state.json — place it in your tracks folder for automatic restore');
       },
 
       openDataToolsModal() {
-        const editedCount = this.state.activities.filter(a => a._editedTitle || a._editedType || a._repairedEle || a._origEleBackup).length;
+        const repairedCount = this.state.activities.filter(a => a._repairedEle || a._origEleBackup).length;
         const delCount = this.state.deletedFiles.length;
+        const rem = this.getExportReminder();
+        const presets = [0, 1, 7, 14, 30];
+        const isCustom = rem.intervalDays > 0 && !presets.includes(rem.intervalDays);
+        const lastExpText = rem.lastExportTs ? Utils.formatDateTime(rem.lastExportTs) : 'Never';
+        const nextDueText = rem.intervalDays > 0
+          ? (rem.lastExportTs ? Utils.formatDateTime(rem.lastExportTs + rem.intervalDays * 86400000) : 'Due now')
+          : 'Disabled';
+
         this.showModal(
           'Library & Portable State Management',
           `
             <p style="margin:0; color:var(--text-secondary); font-size:13px;">
-              Save a portable <code>trackanalyzer.state.json</code> file into your tracks folder to preserve custom titles, categories, elevation repairs, duplicate removals, points, segments, and map preferences across browsers.
+              Save a portable <code>trackanalyzer.state.json</code> file into your tracks folder to preserve all titles, categories, elevation repairs, duplicate removals, points, segments, and preferences across browsers.
             </p>
             <div class="mono" style="font-size:12px; color:var(--text-muted); background:var(--bg-subtle); padding:8px 10px; border-radius:var(--radius-sm);">
-              Tracked edits: ${editedCount} activities · ${delCount} removed files · ${this.state.points.length} points · ${this.state.segments.length} segments
+              ${this.state.activities.length} activities · ${repairedCount} repaired elevations · ${delCount} removed files · ${this.state.points.length} points · ${this.state.segments.length} segments
             </div>
             <div style="display:flex; flex-direction:column; gap:8px;">
               <button class="btn btn-primary" id="m-tool-save-folder">Save State File to Tracks Folder (trackanalyzer.state.json)</button>
               <button class="btn" id="m-tool-export">Download State File (trackanalyzer.state.json)</button>
               <button class="btn" id="m-tool-import">Import State File (.json)</button>
+            </div>
+            <div style="border-top:1px solid var(--border-hairline); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
+              <div style="font-size:12.5px; font-weight:600; color:var(--text-primary);">Export Reminder Schedule</div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <select id="m-tool-rem-interval" class="form-select" style="flex:1; min-width:160px;">
+                  <option value="0" ${rem.intervalDays === 0 ? 'selected' : ''}>Off (no reminder)</option>
+                  <option value="1" ${rem.intervalDays === 1 ? 'selected' : ''}>Daily (every 1 day)</option>
+                  <option value="7" ${rem.intervalDays === 7 ? 'selected' : ''}>Weekly (every 7 days)</option>
+                  <option value="14" ${rem.intervalDays === 14 ? 'selected' : ''}>Biweekly (every 14 days)</option>
+                  <option value="30" ${rem.intervalDays === 30 ? 'selected' : ''}>Monthly (every 30 days)</option>
+                  <option value="custom" ${isCustom ? 'selected' : ''}>Custom interval (days)…</option>
+                </select>
+                <input type="number" id="m-tool-rem-custom" class="form-input mono ${isCustom ? '' : 'hidden'}" min="1" max="365" value="${isCustom ? rem.intervalDays : 10}" style="width:84px;" placeholder="Days" />
+              </div>
+              <div class="mono" id="m-tool-rem-meta" style="font-size:11.5px; color:var(--text-muted);">
+                Last exported: ${lastExpText} · Next reminder: ${nextDueText}
+              </div>
+            </div>
+            <div style="border-top:1px solid var(--border-hairline); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
               <button class="btn" id="m-tool-demo">Load Sample Alpine Library</button>
               <button class="btn btn-danger" id="m-tool-clear">Clear Entire Local Library &amp; Cache</button>
             </div>
           `,
           `<button class="btn" id="m-tool-close">Close</button>`
         );
+
+        const selRem = document.getElementById('m-tool-rem-interval');
+        const customInput = document.getElementById('m-tool-rem-custom');
+        const metaEl = document.getElementById('m-tool-rem-meta');
+        const updateReminderSetting = () => {
+          let days = 0;
+          if (selRem.value === 'custom') {
+            customInput.classList.remove('hidden');
+            days = Math.max(1, Math.min(365, parseInt(customInput.value, 10) || 7));
+          } else {
+            customInput.classList.add('hidden');
+            days = parseInt(selRem.value, 10) || 0;
+          }
+          const updated = this.saveExportReminder({ intervalDays: days, snoozeUntilTs: 0 });
+          const nextTxt = days > 0
+            ? (updated.lastExportTs ? Utils.formatDateTime(updated.lastExportTs + days * 86400000) : 'Due now')
+            : 'Disabled';
+          metaEl.textContent = `Last exported: ${updated.lastExportTs ? Utils.formatDateTime(updated.lastExportTs) : 'Never'} · Next reminder: ${nextTxt}`;
+        };
+        selRem.onchange = updateReminderSetting;
+        customInput.onchange = updateReminderSetting;
+
         document.getElementById('m-tool-close').onclick = () => this.closeModal();
         document.getElementById('m-tool-save-folder').onclick = async () => {
           this.closeModal();
