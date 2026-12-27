@@ -705,6 +705,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
       --cat-hike-bg: rgba(39, 120, 73, 0.11);
       --cat-mountaineering: #1e5da6;
       --cat-mountaineering-bg: rgba(30, 93, 166, 0.11);
+      --cat-mountainbiking: #8c3b72;
+      --cat-mountainbiking-bg: rgba(140, 59, 114, 0.12);
+      --cat-cycling: #0f7682;
+      --cat-cycling-bg: rgba(15, 118, 130, 0.12);
       --cat-other: #626d75;
       --cat-other-bg: rgba(98, 109, 117, 0.12);
 
@@ -746,6 +750,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
       --cat-hike-bg: rgba(67, 169, 111, 0.16);
       --cat-mountaineering: #4a92e0;
       --cat-mountaineering-bg: rgba(74, 146, 224, 0.16);
+      --cat-mountainbiking: #cf6fb0;
+      --cat-mountainbiking-bg: rgba(207, 111, 176, 0.18);
+      --cat-cycling: #2cb5c4;
+      --cat-cycling-bg: rgba(44, 181, 196, 0.18);
       --cat-other: #8e9ba4;
       --cat-other-bg: rgba(142, 155, 164, 0.16);
 
@@ -1014,6 +1022,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
     .cat-hike .cat-dot { background: var(--cat-hike); }
     .cat-mountaineering { background: var(--cat-mountaineering-bg); color: var(--cat-mountaineering); }
     .cat-mountaineering .cat-dot { background: var(--cat-mountaineering); }
+    .cat-mountainbiking { background: var(--cat-mountainbiking-bg); color: var(--cat-mountainbiking); }
+    .cat-mountainbiking .cat-dot { background: var(--cat-mountainbiking); }
+    .cat-cycling { background: var(--cat-cycling-bg); color: var(--cat-cycling); }
+    .cat-cycling .cat-dot { background: var(--cat-cycling); }
     .cat-other { background: var(--cat-other-bg); color: var(--cat-other); }
     .cat-other .cat-dot { background: var(--cat-other); }
 
@@ -2109,6 +2121,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 <button class="type-chip" data-type="trailrun"><span class="cat-dot" style="background:var(--cat-trailrun)"></span>Trailrun</button>
                 <button class="type-chip" data-type="hike"><span class="cat-dot" style="background:var(--cat-hike)"></span>Hike</button>
                 <button class="type-chip" data-type="mountaineering"><span class="cat-dot" style="background:var(--cat-mountaineering)"></span>Mountaineering</button>
+                <button class="type-chip" data-type="mountainbiking"><span class="cat-dot" style="background:var(--cat-mountainbiking)"></span>Mountainbiking</button>
+                <button class="type-chip" data-type="cycling"><span class="cat-dot" style="background:var(--cat-cycling)"></span>Cycling</button>
                 <button class="type-chip" data-type="other"><span class="cat-dot" style="background:var(--cat-other)"></span>Other</button>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex:1; justify-content:flex-end; flex-wrap:wrap;">
@@ -2238,6 +2252,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <option value="trailrun">Trailrun</option>
               <option value="hike">Hike</option>
               <option value="mountaineering">Mountaineering</option>
+              <option value="mountainbiking">Mountainbiking</option>
+              <option value="cycling">Cycling</option>
               <option value="other">Other</option>
             </select>
             <input type="text" id="detail-title-input" class="detail-title-input" aria-label="Activity title" />
@@ -2385,16 +2401,19 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </select>
             <button class="btn btn-sm" id="btn-exp-map-gray" title="Display map tiles in grayscale while keeping tracks in color">Grayscale</button>
             <button class="btn btn-sm active-toggle" id="btn-exp-toggle-tracks">Tracks</button>
+            <button class="btn btn-sm" id="btn-exp-toggle-heatmap" title="Display track density heatmap instead of individual tracks">Heatmap</button>
             <button class="btn btn-sm active-toggle" id="btn-exp-toggle-points">Points</button>
             <button class="btn btn-sm active-toggle" id="btn-exp-toggle-segments">Segments</button>
             <button class="btn btn-sm btn-primary" id="btn-exp-add-point">+ Drop Point on Map</button>
             <button class="btn btn-sm" id="btn-exp-fit">Fit All</button>
           </div>
-          <div class="explorer-legend">
+          <div class="explorer-legend" id="explorer-legend">
             <span><span class="cat-dot" style="display:inline-block; background:var(--cat-run); margin-right:4px;"></span>Run</span>
             <span><span class="cat-dot" style="display:inline-block; background:var(--cat-trailrun); margin-right:4px;"></span>Trailrun</span>
             <span><span class="cat-dot" style="display:inline-block; background:var(--cat-hike); margin-right:4px;"></span>Hike</span>
             <span><span class="cat-dot" style="display:inline-block; background:var(--cat-mountaineering); margin-right:4px;"></span>Mountaineering</span>
+            <span><span class="cat-dot" style="display:inline-block; background:var(--cat-mountainbiking); margin-right:4px;"></span>Mountainbiking</span>
+            <span><span class="cat-dot" style="display:inline-block; background:var(--cat-cycling); margin-right:4px;"></span>Cycling</span>
           </div>
         </div>
       </section>
@@ -2447,6 +2466,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
       trailrun: { label: 'Trailrun', color: '#c67a10' },
       hike: { label: 'Hike', color: '#277849' },
       mountaineering: { label: 'Mountaineering', color: '#1e5da6' },
+      mountainbiking: { label: 'Mountainbiking', color: '#8c3b72' },
+      cycling: { label: 'Cycling', color: '#0f7682' },
       other: { label: 'Other', color: '#626d75' }
     };
 
@@ -2656,7 +2677,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
     const FIT_SUBSPORT_NAMES = {
       0: 'generic', 1: 'treadmill', 2: 'street', 3: 'trail', 4: 'track',
-      7: 'mountain', 46: 'gravel_cycling', 53: 'ultra'
+      7: 'mountain', 8: 'downhill', 21: 'e_bike_fitness', 46: 'gravel_cycling',
+      53: 'ultra', 58: 'e_bike_mountain'
     };
 
     const FitParser = {
@@ -2980,6 +3002,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const gainPerKm = elevGain / distKm;
 
         // 1. Explicit keywords / FIT sport tags
+        if (/mountain.?bik|\bmtb\b|enduro|downhill|trail.?bike|bikepark|e-?mtb/.test(text) ||
+            (rawSport === 'cycling' && (rawSubSport === 'mountain' || rawSubSport === 'downhill' || rawSubSport === 'e_bike_mountain'))) {
+          return 'mountainbiking';
+        }
+        if (/cycl(e|ing)|rennrad|road.?bik|gravel|radtour|radfahr|\bbik(e|ing)\b|velo/.test(text) || rawSport === 'cycling') {
+          return 'cycling';
+        }
         if (/mountaineer|alpin|hochtour|klettersteig|via.?ferrata|gletscher|glacier|ice.?climb|summit.?push|bergsteigen/.test(text) || rawSport === 'mountaineering') {
           return 'mountaineering';
         }
@@ -2998,6 +3027,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
 
         // 2. Metric-based heuristic fallback
+        if (Number.isFinite(avgSpeedKmh) && avgSpeedKmh >= 18) {
+          return gainPerKm >= 30 ? 'mountainbiking' : 'cycling';
+        }
         if (Number.isFinite(avgSpeedKmh) && avgSpeedKmh >= 7.5) {
           return gainPerKm >= 24 ? 'trailrun' : 'run';
         }
@@ -3066,7 +3098,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             }
 
             let spdMs = Number.isFinite(r.speed) ? r.speed : (Number.isFinite(dt) && dt > 0 ? segDist / dt : NaN);
-            if (Number.isFinite(spdMs) && spdMs > 18) spdMs = NaN; // filter impossible >65km/h GPS spikes on foot
+            if (Number.isFinite(spdMs) && spdMs > 30) spdMs = NaN; // filter impossible >108km/h GPS spikes
             speed[i] = spdMs;
 
             if (Number.isFinite(dt) && dt > 0 && dt < 300) {
@@ -3669,7 +3701,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const buckets = new Map();
         for (const a of activities) {
           const ym = Utils.formatLocalDate(a.startTime).slice(0, 7);
-          if (!buckets.has(ym)) buckets.set(ym, { ym, run: 0, trailrun: 0, hike: 0, mountaineering: 0, other: 0, total: 0 });
+          if (!buckets.has(ym)) buckets.set(ym, { ym, run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, other: 0, total: 0 });
           const b = buckets.get(ym);
           const km = a.distance / 1000;
           b[a.type] = (b[a.type] || 0) + km;
@@ -3696,7 +3728,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         const slotW = plotW / Math.max(1, months.length);
         const barW = Math.min(34, Math.max(8, slotW * 0.62));
-        const cats = ['run', 'trailrun', 'hike', 'mountaineering', 'other'];
+        const cats = ['run', 'trailrun', 'hike', 'mountaineering', 'mountainbiking', 'cycling', 'other'];
 
         months.forEach((m, idx) => {
           const x = padL + idx * slotW + (slotW - barW) / 2;
@@ -4068,6 +4100,132 @@ svg.leaflet-image-layer.leaflet-interactive path {
           L.polyline(pts, { color: Utils.colorForValue(norm), weight: 4.2, opacity: 0.94 }).addTo(layerGroup);
         }
         return bounds;
+      },
+
+      createHeatmapLayer() {
+        // Precompute 256-entry thermal RGBA ramp (transparent -> cobalt -> cyan -> emerald -> gold -> orange -> hot crimson)
+        const lut = new Uint8ClampedArray(256 * 4);
+        const stops = [
+          [0.00, 0, 0, 0, 0],
+          [0.12, 30, 93, 180, 125],
+          [0.32, 22, 168, 175, 175],
+          [0.52, 65, 196, 102, 210],
+          [0.72, 245, 196, 36, 235],
+          [0.88, 240, 92, 34, 248],
+          [1.00, 255, 242, 190, 255]
+        ];
+        for (let i = 0; i < 256; i++) {
+          const t = i / 255;
+          let s0 = stops[0], s1 = stops[stops.length - 1];
+          for (let j = 0; j < stops.length - 1; j++) {
+            if (t >= stops[j][0] && t <= stops[j + 1][0]) { s0 = stops[j]; s1 = stops[j + 1]; break; }
+          }
+          const span = Math.max(1e-6, s1[0] - s0[0]);
+          const f = (t - s0[0]) / span;
+          lut[i * 4] = Math.round(s0[1] + (s1[1] - s0[1]) * f);
+          lut[i * 4 + 1] = Math.round(s0[2] + (s1[2] - s0[2]) * f);
+          lut[i * 4 + 2] = Math.round(s0[3] + (s1[3] - s0[3]) * f);
+          lut[i * 4 + 3] = Math.round(s0[4] + (s1[4] - s0[4]) * f);
+        }
+
+        const HeatLayer = L.Layer.extend({
+          initialize() {
+            this._tracks = [];
+          },
+          onAdd(map) {
+            this._map = map;
+            this._canvas = L.DomUtil.create('canvas', 'leaflet-layer');
+            this._canvas.style.pointerEvents = 'none';
+            this._canvas.style.position = 'absolute';
+            this._ctx = this._canvas.getContext('2d', { willReadFrequently: true });
+            map.getPanes().overlayPane.appendChild(this._canvas);
+            map.on('moveend zoomend resize', this._redraw, this);
+            this._redraw();
+          },
+          onRemove(map) {
+            map.off('moveend zoomend resize', this._redraw, this);
+            if (this._canvas && this._canvas.parentNode) {
+              this._canvas.parentNode.removeChild(this._canvas);
+            }
+            this._map = null;
+          },
+          setTracks(tracks) {
+            this._tracks = tracks || [];
+            this._redraw();
+          },
+          clear() {
+            this._tracks = [];
+            if (this._ctx && this._canvas) {
+              this._ctx.clearRect(0, 0, this._canvas.width, this._canvas.height);
+            }
+          },
+          _redraw() {
+            if (!this._map || !this._canvas) return;
+            const size = this._map.getSize();
+            const topLeft = this._map.containerPointToLayerPoint([0, 0]);
+            L.DomUtil.setPosition(this._canvas, topLeft);
+            if (this._canvas.width !== size.x || this._canvas.height !== size.y) {
+              this._canvas.width = size.x;
+              this._canvas.height = size.y;
+            }
+            const ctx = this._ctx;
+            ctx.clearRect(0, 0, size.x, size.y);
+            if (!this._tracks.length || size.x < 2 || size.y < 2) return;
+
+            const bounds = this._map.getBounds();
+            const minLat = bounds.getSouth(), maxLat = bounds.getNorth();
+            const minLon = bounds.getWest(), maxLon = bounds.getEast();
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Adapt per-track alpha gently for library size so both 5 and 500 tracks look rich
+            const n = this._tracks.length;
+            const haloAlpha = Math.max(0.04, Math.min(0.18, 0.48 / Math.sqrt(n)));
+            const coreAlpha = Math.max(0.08, Math.min(0.34, 0.90 / Math.sqrt(n)));
+
+            // Pass 1: soft halo; Pass 2: crisp core
+            const passes = [
+              { width: 11, alpha: haloAlpha },
+              { width: 4, alpha: coreAlpha }
+            ];
+            for (const pass of passes) {
+              ctx.lineWidth = pass.width;
+              ctx.strokeStyle = `rgba(0,0,0,${pass.alpha})`;
+              for (const item of this._tracks) {
+                const b = item.act.bbox;
+                if (b && (b.maxLat < minLat || b.minLat > maxLat || b.maxLon < minLon || b.minLon > maxLon)) {
+                  continue;
+                }
+                const pts = item.latlngs;
+                if (pts.length < 2) continue;
+                ctx.beginPath();
+                const p0 = this._map.latLngToContainerPoint(pts[0]);
+                ctx.moveTo(p0.x, p0.y);
+                for (let i = 1; i < pts.length; i++) {
+                  const p = this._map.latLngToContainerPoint(pts[i]);
+                  ctx.lineTo(p.x, p.y);
+                }
+                ctx.stroke();
+              }
+            }
+
+            // Colorize accumulated alpha using thermal LUT
+            const img = ctx.getImageData(0, 0, size.x, size.y);
+            const data = img.data;
+            for (let i = 0; i < data.length; i += 4) {
+              const a = data[i + 3];
+              if (a === 0) continue;
+              const lutIdx = a * 4;
+              data[i] = lut[lutIdx];
+              data[i + 1] = lut[lutIdx + 1];
+              data[i + 2] = lut[lutIdx + 2];
+              data[i + 3] = lut[lutIdx + 3];
+            }
+            ctx.putImageData(img, 0, 0);
+          }
+        });
+        return new HeatLayer();
       }
     };
 
@@ -4110,13 +4268,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
         addSegmentMode: false,
         segmentRangeIdx: [0, 0],
         explorerDropPointMode: false,
-        explorerLayers: { tracks: true, points: true, segments: true },
+        explorerLayers: { tracks: true, heatmap: false, points: true, segments: true },
         importCancelled: false
       },
 
       maps: {
         activity: null, activityTile: null, activityTrackLayer: null, activityOverlayLayer: null, hoverMarker: null,
-        explorer: null, explorerTile: null, explorerTrackLayer: null, explorerHoverLayer: null, explorerPoiLayer: null, explorerSegLayer: null,
+        explorer: null, explorerTile: null, explorerTrackLayer: null, explorerHeatLayer: null, explorerHoverLayer: null, explorerPoiLayer: null, explorerSegLayer: null,
         explorerRenderedTracks: [],
         pointMini: null, segmentMini: null
       },
@@ -4442,7 +4600,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const avgPace = totalDist > 0 ? totalTime / (totalDist / 1000) : 0;
 
         // Category breakdown
-        const counts = { run: 0, trailrun: 0, hike: 0, mountaineering: 0 };
+        const counts = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0 };
         list.forEach(a => { if (counts[a.type] != null) counts[a.type]++; });
         const breakdownStr = Object.entries(counts)
           .filter(([, c]) => c > 0)
@@ -4870,6 +5028,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.maps.explorer = L.map(container).setView(initCenter, initZoom);
           this.maps.explorerTile = MapHelper.createTileLayer(this.state.mapBaseLayer).addTo(this.maps.explorer);
           this.maps.explorerTrackLayer = L.layerGroup().addTo(this.maps.explorer);
+          this.maps.explorerHeatLayer = MapHelper.createHeatmapLayer().addTo(this.maps.explorer);
           this.maps.explorerHoverLayer = L.layerGroup().addTo(this.maps.explorer);
           this.maps.explorerSegLayer = L.layerGroup().addTo(this.maps.explorer);
           this.maps.explorerPoiLayer = L.layerGroup().addTo(this.maps.explorer);
@@ -4890,7 +5049,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               this.openNewPointModal(e.latlng.lat, e.latlng.lng);
               return;
             }
-            if (this.state.explorerLayers.tracks) {
+            if (this.state.explorerLayers.tracks || this.state.explorerLayers.heatmap) {
               this.handleExplorerTrackClick(e.latlng);
             }
           });
@@ -5014,6 +5173,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       refreshExplorerLayers(fit = false) {
         if (!this.maps.explorer) return;
         this.maps.explorerTrackLayer.clearLayers();
+        if (this.maps.explorerHeatLayer) this.maps.explorerHeatLayer.clear();
         if (this.maps.explorerHoverLayer) this.maps.explorerHoverLayer.clearLayers();
         this.maps.explorerSegLayer.clearLayers();
         this.maps.explorerPoiLayer.clearLayers();
@@ -5023,7 +5183,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
         document.getElementById('explorer-count-label').textContent = `${acts.length} track${acts.length === 1 ? '' : 's'}`;
         const bounds = L.latLngBounds();
 
-        if (this.state.explorerLayers.tracks) {
+        const showTracks = this.state.explorerLayers.tracks;
+        const showHeatmap = this.state.explorerLayers.heatmap;
+
+        if (showTracks || showHeatmap) {
           for (const act of acts) {
             const latlngs = [];
             const step = Math.max(1, Math.floor(act.track.lat.length / 260));
@@ -5031,14 +5194,43 @@ svg.leaflet-image-layer.leaflet-interactive path {
               latlngs.push([act.track.lat[i], act.track.lon[i]]);
               bounds.extend([act.track.lat[i], act.track.lon[i]]);
             }
-            const color = (CATEGORY_META[act.type] || CATEGORY_META.other).color;
-            const poly = L.polyline(latlngs, { color, weight: 3, opacity: 0.72 }).addTo(this.maps.explorerTrackLayer);
             this.maps.explorerRenderedTracks.push({ act, latlngs });
-            poly.on('click', (e) => {
-              if (this.state.explorerDropPointMode) return;
-              L.DomEvent.stopPropagation(e);
-              this.handleExplorerTrackClick(e.latlng);
-            });
+            if (showTracks && !showHeatmap) {
+              const color = (CATEGORY_META[act.type] || CATEGORY_META.other).color;
+              const poly = L.polyline(latlngs, { color, weight: 3, opacity: 0.72 }).addTo(this.maps.explorerTrackLayer);
+              poly.on('click', (e) => {
+                if (this.state.explorerDropPointMode) return;
+                L.DomEvent.stopPropagation(e);
+                this.handleExplorerTrackClick(e.latlng);
+              });
+            }
+          }
+          if (showHeatmap && this.maps.explorerHeatLayer) {
+            this.maps.explorerHeatLayer.setTracks(this.maps.explorerRenderedTracks);
+          }
+        }
+
+        const legendEl = document.getElementById('explorer-legend');
+        if (legendEl) {
+          if (showHeatmap) {
+            legendEl.innerHTML = `
+              <span style="display:inline-flex; align-items:center; gap:7px;">
+                <strong style="font-size:11.5px;">Track Density</strong>
+                <span style="font-size:11px; color:var(--text-muted);">Low</span>
+                <span style="display:inline-block; width:96px; height:9px; border-radius:99px; background:linear-gradient(90deg, #1e5db4, #16a8af, #41c466, #f5c424, #f05c22, #fff2be);"></span>
+                <span style="font-size:11px; color:var(--text-muted);">High</span>
+                <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">· Click tracks to select</span>
+              </span>
+            `;
+          } else {
+            legendEl.innerHTML = `
+              <span><span class="cat-dot" style="display:inline-block; background:var(--cat-run); margin-right:4px;"></span>Run</span>
+              <span><span class="cat-dot" style="display:inline-block; background:var(--cat-trailrun); margin-right:4px;"></span>Trailrun</span>
+              <span><span class="cat-dot" style="display:inline-block; background:var(--cat-hike); margin-right:4px;"></span>Hike</span>
+              <span><span class="cat-dot" style="display:inline-block; background:var(--cat-mountaineering); margin-right:4px;"></span>Mountaineering</span>
+              <span><span class="cat-dot" style="display:inline-block; background:var(--cat-mountainbiking); margin-right:4px;"></span>Mountainbiking</span>
+              <span><span class="cat-dot" style="display:inline-block; background:var(--cat-cycling); margin-right:4px;"></span>Cycling</span>
+            `;
           }
         }
 
@@ -5112,7 +5304,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (!poi) return;
 
         const matches = Analytics.matchPointAcrossLibrary(poi, this.state.activities);
-        const byCat = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, other: 0 };
+        const byCat = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, other: 0 };
         matches.forEach(m => { byCat[m.activity.type] = (byCat[m.activity.type] || 0) + 1; });
         const totalPasses = matches.reduce((s, m) => s + m.passes, 0);
 
@@ -5141,8 +5333,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <div class="stat-tile"><div class="stat-tile-label">Total Passes</div><div class="stat-tile-val">${totalPasses}</div></div>
               <div class="stat-tile"><div class="stat-tile-label">Runs / Trailruns</div><div class="stat-tile-val">${byCat.run} / ${byCat.trailrun}</div></div>
               <div class="stat-tile"><div class="stat-tile-label">Hikes / Mount.</div><div class="stat-tile-val">${byCat.hike} / ${byCat.mountaineering}</div></div>
-              <div class="stat-tile"><div class="stat-tile-label">First Visit</div><div class="stat-tile-val" style="font-size:13.5px;">${matches.length ? Utils.formatLocalDate(matches[matches.length - 1].visitTime) : '—'}</div></div>
-              <div class="stat-tile"><div class="stat-tile-label">Most Recent</div><div class="stat-tile-val" style="font-size:13.5px;">${matches.length ? Utils.formatLocalDate(matches[0].visitTime) : '—'}</div></div>
+              <div class="stat-tile"><div class="stat-tile-label">MTB / Cycling</div><div class="stat-tile-val">${byCat.mountainbiking} / ${byCat.cycling}</div></div>
+              <div class="stat-tile"><div class="stat-tile-label">First / Latest</div><div class="stat-tile-val" style="font-size:12.5px;">${matches.length ? Utils.formatLocalDate(matches[matches.length - 1].visitTime) + ' – ' + Utils.formatLocalDate(matches[0].visitTime) : '—'}</div></div>
             </div>
 
             <div class="panel-header" style="margin-top:8px;">
@@ -6010,7 +6202,23 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.setMapBaseLayer(e.target.value);
         };
         document.getElementById('btn-exp-map-gray').onclick = () => this.toggleMapGrayscale();
-        ['tracks', 'points', 'segments'].forEach(k => {
+        document.getElementById('btn-exp-toggle-tracks').onclick = () => {
+          const next = !this.state.explorerLayers.tracks;
+          this.state.explorerLayers.tracks = next;
+          if (next) this.state.explorerLayers.heatmap = false;
+          document.getElementById('btn-exp-toggle-tracks').classList.toggle('active-toggle', this.state.explorerLayers.tracks);
+          document.getElementById('btn-exp-toggle-heatmap').classList.toggle('active-toggle', this.state.explorerLayers.heatmap);
+          this.refreshExplorerLayers(false);
+        };
+        document.getElementById('btn-exp-toggle-heatmap').onclick = () => {
+          const next = !this.state.explorerLayers.heatmap;
+          this.state.explorerLayers.heatmap = next;
+          if (next) this.state.explorerLayers.tracks = false;
+          document.getElementById('btn-exp-toggle-tracks').classList.toggle('active-toggle', this.state.explorerLayers.tracks);
+          document.getElementById('btn-exp-toggle-heatmap').classList.toggle('active-toggle', this.state.explorerLayers.heatmap);
+          this.refreshExplorerLayers(false);
+        };
+        ['points', 'segments'].forEach(k => {
           document.getElementById('btn-exp-toggle-' + k).onclick = (e) => {
             this.state.explorerLayers[k] = !this.state.explorerLayers[k];
             e.target.classList.toggle('active-toggle', this.state.explorerLayers[k]);
