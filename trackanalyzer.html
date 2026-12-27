@@ -1882,6 +1882,69 @@ svg.leaflet-image-layer.leaflet-interactive path {
       filter: grayscale(100%) contrast(1.05);
     }
 
+    .track-picker-menu {
+      min-width: 245px;
+      max-width: 300px;
+      margin: -4px -6px;
+    }
+
+    .track-picker-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px 8px;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .track-picker-list {
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 4px 0 2px;
+    }
+
+    .track-picker-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      text-align: left;
+      padding: 7px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: background 0.12s;
+      color: var(--text-primary);
+    }
+
+    .track-picker-item:hover {
+      background: var(--bg-hover);
+    }
+
+    .track-picker-row-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    .track-picker-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .track-picker-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding-left: 13px;
+    }
+
     .poi-marker-pin {
       width: 26px;
       height: 26px;
@@ -4053,7 +4116,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       maps: {
         activity: null, activityTile: null, activityTrackLayer: null, activityOverlayLayer: null, hoverMarker: null,
-        explorer: null, explorerTile: null, explorerTrackLayer: null, explorerPoiLayer: null, explorerSegLayer: null,
+        explorer: null, explorerTile: null, explorerTrackLayer: null, explorerHoverLayer: null, explorerPoiLayer: null, explorerSegLayer: null,
+        explorerRenderedTracks: [],
         pointMini: null, segmentMini: null
       },
 
@@ -4806,6 +4870,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.maps.explorer = L.map(container).setView(initCenter, initZoom);
           this.maps.explorerTile = MapHelper.createTileLayer(this.state.mapBaseLayer).addTo(this.maps.explorer);
           this.maps.explorerTrackLayer = L.layerGroup().addTo(this.maps.explorer);
+          this.maps.explorerHoverLayer = L.layerGroup().addTo(this.maps.explorer);
           this.maps.explorerSegLayer = L.layerGroup().addTo(this.maps.explorer);
           this.maps.explorerPoiLayer = L.layerGroup().addTo(this.maps.explorer);
 
@@ -4813,12 +4878,21 @@ svg.leaflet-image-layer.leaflet-interactive path {
             this.saveMapView(this.maps.explorer);
           });
 
+          this.maps.explorer.on('popupclose', () => {
+            if (this.maps.explorerHoverLayer) this.maps.explorerHoverLayer.clearLayers();
+          });
+
           this.maps.explorer.on('click', (e) => {
-            if (!this.state.explorerDropPointMode) return;
-            this.state.explorerDropPointMode = false;
-            document.getElementById('btn-exp-add-point').classList.remove('active-toggle');
-            document.getElementById('btn-exp-add-point').textContent = '+ Drop Point on Map';
-            this.openNewPointModal(e.latlng.lat, e.latlng.lng);
+            if (this.state.explorerDropPointMode) {
+              this.state.explorerDropPointMode = false;
+              document.getElementById('btn-exp-add-point').classList.remove('active-toggle');
+              document.getElementById('btn-exp-add-point').textContent = '+ Drop Point on Map';
+              this.openNewPointModal(e.latlng.lat, e.latlng.lng);
+              return;
+            }
+            if (this.state.explorerLayers.tracks) {
+              this.handleExplorerTrackClick(e.latlng);
+            }
           });
         }
 
@@ -4828,11 +4902,122 @@ svg.leaflet-image-layer.leaflet-interactive path {
         });
       },
 
+      handleExplorerTrackClick(latlng) {
+        const map = this.maps.explorer;
+        if (!map || !this.maps.explorerRenderedTracks.length) return;
+
+        const clickPt = map.latLngToContainerPoint(latlng);
+        const hitRadiusPx = 12;
+        const padLl = map.containerPointToLatLng([clickPt.x + 22, clickPt.y - 22]);
+        const dLatPad = Math.abs(padLl.lat - latlng.lat);
+        const dLonPad = Math.abs(padLl.lng - latlng.lng);
+
+        const hits = [];
+        for (const item of this.maps.explorerRenderedTracks) {
+          const b = item.act.bbox;
+          if (!b || latlng.lat < b.minLat - dLatPad || latlng.lat > b.maxLat + dLatPad ||
+              latlng.lng < b.minLon - dLonPad || latlng.lng > b.maxLon + dLonPad) {
+            continue;
+          }
+          const pts = item.latlngs;
+          let minPx = Infinity;
+          let prev = map.latLngToContainerPoint(pts[0]);
+          for (let i = 1; i < pts.length; i++) {
+            const cur = map.latLngToContainerPoint(pts[i]);
+            const d = L.LineUtil.pointToSegmentDistance(clickPt, prev, cur);
+            if (d < minPx) minPx = d;
+            prev = cur;
+            if (minPx <= 2) break;
+          }
+          if (minPx <= hitRadiusPx) {
+            hits.push({ act: item.act, latlngs: pts, distPx: minPx });
+          }
+        }
+
+        if (!hits.length) return;
+
+        if (hits.length === 1) {
+          const act = hits[0].act;
+          L.popup({ maxWidth: 260 })
+            .setLatLng(latlng)
+            .setContent(`
+              <div style="min-width:190px;">
+                <div style="margin-bottom:4px;">${Utils.catBadgeHtml(act.type)}</div>
+                <strong style="font-size:13.5px;">${Utils.escapeHtml(act.title)}</strong><br/>
+                <span class="mono" style="font-size:12px; color:#546069;">
+                  ${Utils.formatLocalDate(act.startTime)} · ${Utils.formatDistance(act.distance)} · +${act.elevGain}m
+                </span><br/>
+                <button class="btn btn-primary btn-sm" style="margin-top:8px; width:100%;" onclick="window.__openAct('${act.id}')">Open Activity</button>
+              </div>
+            `)
+            .openOn(map);
+          return;
+        }
+
+        // Multiple overlapping tracks -> show interactive context menu
+        hits.sort((a, b) => (b.act.startTime || 0) - (a.act.startTime || 0));
+        const byId = new Map(hits.map(h => [h.act.id, h]));
+
+        const container = document.createElement('div');
+        container.className = 'track-picker-menu';
+        container.innerHTML = `
+          <div class="track-picker-header">
+            <span>${hits.length} overlapping tracks</span>
+            <span style="font-weight:400; color:var(--text-muted); font-size:11px;">Select to open</span>
+          </div>
+          <div class="track-picker-list">
+            ${hits.map(({ act }) => {
+              const color = (CATEGORY_META[act.type] || CATEGORY_META.other).color;
+              return `
+                <button type="button" class="track-picker-item" data-pick-act="${act.id}">
+                  <span class="track-picker-row-top">
+                    <span class="cat-dot" style="background:${color};"></span>
+                    <span class="track-picker-title" title="${Utils.escapeHtml(act.title)}">${Utils.escapeHtml(act.title)}</span>
+                  </span>
+                  <span class="track-picker-meta mono">
+                    ${Utils.formatLocalDate(act.startTime)} · ${Utils.formatDistance(act.distance)} · +${act.elevGain}m · ${Utils.formatDuration(act.movingTime)}
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        const listEl = container.querySelector('.track-picker-list');
+        listEl.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('.track-picker-item[data-pick-act]');
+          if (!btn) return;
+          const actId = btn.dataset.pickAct;
+          map.closePopup();
+          this.openActivity(actId);
+        });
+        listEl.addEventListener('mouseover', (ev) => {
+          const btn = ev.target.closest('.track-picker-item[data-pick-act]');
+          if (!btn || !this.maps.explorerHoverLayer) return;
+          const hit = byId.get(btn.dataset.pickAct);
+          if (!hit) return;
+          this.maps.explorerHoverLayer.clearLayers();
+          const color = (CATEGORY_META[hit.act.type] || CATEGORY_META.other).color;
+          L.polyline(hit.latlngs, { color: '#111619', weight: 8, opacity: 0.35, interactive: false }).addTo(this.maps.explorerHoverLayer);
+          L.polyline(hit.latlngs, { color, weight: 4.5, opacity: 1, interactive: false }).addTo(this.maps.explorerHoverLayer);
+        });
+        listEl.addEventListener('mouseleave', () => {
+          if (this.maps.explorerHoverLayer) this.maps.explorerHoverLayer.clearLayers();
+        });
+
+        L.popup({ maxWidth: 320, className: 'track-picker-popup' })
+          .setLatLng(latlng)
+          .setContent(container)
+          .openOn(map);
+      },
+
       refreshExplorerLayers(fit = false) {
         if (!this.maps.explorer) return;
         this.maps.explorerTrackLayer.clearLayers();
+        if (this.maps.explorerHoverLayer) this.maps.explorerHoverLayer.clearLayers();
         this.maps.explorerSegLayer.clearLayers();
         this.maps.explorerPoiLayer.clearLayers();
+        this.maps.explorerRenderedTracks = [];
 
         const acts = this.getFilteredActivities();
         document.getElementById('explorer-count-label').textContent = `${acts.length} track${acts.length === 1 ? '' : 's'}`;
@@ -4848,16 +5033,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
             }
             const color = (CATEGORY_META[act.type] || CATEGORY_META.other).color;
             const poly = L.polyline(latlngs, { color, weight: 3, opacity: 0.72 }).addTo(this.maps.explorerTrackLayer);
-            poly.bindPopup(`
-              <div style="min-width:190px;">
-                <div style="margin-bottom:4px;">${Utils.catBadgeHtml(act.type)}</div>
-                <strong style="font-size:13.5px;">${Utils.escapeHtml(act.title)}</strong><br/>
-                <span class="mono" style="font-size:12px; color:#546069;">
-                  ${Utils.formatLocalDate(act.startTime)} · ${Utils.formatDistance(act.distance)} · +${act.elevGain}m
-                </span><br/>
-                <button class="btn btn-primary btn-sm" style="margin-top:8px; width:100%;" onclick="window.__openAct('${act.id}')">Open Activity</button>
-              </div>
-            `);
+            this.maps.explorerRenderedTracks.push({ act, latlngs });
+            poly.on('click', (e) => {
+              if (this.state.explorerDropPointMode) return;
+              L.DomEvent.stopPropagation(e);
+              this.handleExplorerTrackClick(e.latlng);
+            });
           }
         }
 
