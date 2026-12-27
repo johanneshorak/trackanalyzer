@@ -1055,6 +1055,33 @@ svg.leaflet-image-layer.leaflet-interactive path {
     .nav-badge.has-dups { background: var(--danger-soft); color: var(--danger); }
     .nav-badge.has-maybe { background: var(--cat-trailrun-bg); color: var(--cat-trailrun); }
 
+    .years-charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1024px) {
+      .years-charts-grid { grid-template-columns: 1fr; }
+    }
+    .yoy-delta {
+      font-size: 11px;
+      font-weight: 600;
+      margin-left: 5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .yoy-pos { background: var(--cat-hike-bg); color: var(--cat-hike); }
+    .yoy-neg { background: var(--danger-soft); color: var(--danger); }
+    .cat-mix-bar {
+      display: flex;
+      height: 8px;
+      width: 110px;
+      border-radius: 99px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+    }
+
     /* Import Progress Banner */
     .import-banner {
       background: var(--bg-surface);
@@ -2071,6 +2098,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <button class="nav-tab" data-view="segments" id="tab-segments">
           Segments <span class="nav-badge" id="badge-segments">0</span>
         </button>
+        <button class="nav-tab" data-view="years" id="tab-years">
+          Years
+        </button>
         <button class="nav-tab" data-view="files" id="tab-files">
           Files <span class="nav-badge" id="badge-files">0</span>
         </button>
@@ -2531,6 +2561,89 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 </tr>
               </thead>
               <tbody id="files-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 7: YEAR-BY-YEAR COMPARISON ==================== -->
+      <section id="view-years" class="view-container hidden">
+        <div class="panel filter-panel">
+          <div class="filter-top-row" style="margin-bottom:10px;">
+            <div class="type-chips" id="years-type-chips">
+              <button class="type-chip active" data-ytype="all">All</button>
+              <button class="type-chip" data-ytype="run"><span class="cat-dot" style="background:var(--cat-run)"></span>Run</button>
+              <button class="type-chip" data-ytype="trailrun"><span class="cat-dot" style="background:var(--cat-trailrun)"></span>Trailrun</button>
+              <button class="type-chip" data-ytype="hike"><span class="cat-dot" style="background:var(--cat-hike)"></span>Hike</button>
+              <button class="type-chip" data-ytype="mountaineering"><span class="cat-dot" style="background:var(--cat-mountaineering)"></span>Mountaineering</button>
+              <button class="type-chip" data-ytype="mountainbiking"><span class="cat-dot" style="background:var(--cat-mountainbiking)"></span>Mountainbiking</button>
+              <button class="type-chip" data-ytype="cycling"><span class="cat-dot" style="background:var(--cat-cycling)"></span>Cycling</button>
+              <button class="type-chip" data-ytype="skiing"><span class="cat-dot" style="background:var(--cat-skiing)"></span>Skiing</button>
+              <button class="type-chip" data-ytype="other"><span class="cat-dot" style="background:var(--cat-other)"></span>Other</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div class="segmented-control" id="years-metric-toggle">
+                <button data-metric="distance" class="active">Distance</button>
+                <button data-metric="ascent">Ascent</button>
+                <button data-metric="time">Moving Time</button>
+                <button data-metric="count">Activities</button>
+              </div>
+              <label style="font-size:12.5px; color:var(--text-secondary); display:inline-flex; align-items:center; gap:5px; cursor:pointer; user-select:none;" title="Clip every year to today's day-of-year for an apples-to-apples Year-to-Date comparison">
+                <input type="checkbox" id="years-ytd-toggle" />
+                YTD only
+              </label>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--border-hairline);">
+            <span style="font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted);">Years:</span>
+            <div class="type-chips" id="years-chip-bar"></div>
+          </div>
+        </div>
+
+        <div class="years-charts-grid">
+          <div class="panel" style="padding:14px 16px;">
+            <div class="panel-header">
+              <div class="panel-title">Cumulative Progression (Jan – Dec)</div>
+              <span class="mono" style="font-size:11.5px; color:var(--text-muted);" id="years-cum-subtitle"></span>
+            </div>
+            <div style="height:290px; position:relative;">
+              <canvas id="years-cum-canvas" style="width:100%; height:100%; display:block; cursor:crosshair;"></canvas>
+              <div class="chart-tooltip" id="years-cum-tooltip"></div>
+            </div>
+          </div>
+          <div class="panel" style="padding:14px 16px;">
+            <div class="panel-header">
+              <div class="panel-title">Month-by-Month Comparison</div>
+              <span class="mono" style="font-size:11.5px; color:var(--text-muted);" id="years-monthly-subtitle"></span>
+            </div>
+            <div style="height:290px; position:relative;">
+              <canvas id="years-monthly-canvas" style="width:100%; height:100%; display:block;"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="overflow:hidden;">
+          <div class="panel-header" style="padding:10px 14px; margin-bottom:0; border-bottom:1px solid var(--border-hairline);">
+            <div class="panel-title">Annual Summary &amp; Year-over-Year Change</div>
+            <span style="font-size:12px; color:var(--text-muted);">Click any year row to filter the Library to that year</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="years-table">
+              <thead>
+                <tr>
+                  <th>Year</th>
+                  <th class="num">Activities</th>
+                  <th class="num">Total Distance</th>
+                  <th class="num">Total Ascent</th>
+                  <th class="num">Moving Time</th>
+                  <th class="num">Avg Dist</th>
+                  <th class="num">Avg Ascent</th>
+                  <th class="num">Longest</th>
+                  <th class="num">Biggest Climb</th>
+                  <th>Activity Mix</th>
+                </tr>
+              </thead>
+              <tbody id="years-tbody"></tbody>
             </table>
           </div>
         </div>
@@ -4141,6 +4254,157 @@ svg.leaflet-image-layer.leaflet-interactive path {
         ctx.fillText(Utils.formatLocalDate(minT), padL, h - 6);
         ctx.textAlign = 'right';
         ctx.fillText(Utils.formatLocalDate(maxT), w - padR, h - 6);
+      },
+
+      drawYearCumulativeChart(canvas, yearSeries, metricMeta, opts = {}) {
+        const { ctx, w, h } = this.setupCanvas(canvas);
+        const tc = this.getThemeColors();
+        ctx.clearRect(0, 0, w, h);
+
+        if (!yearSeries.length) {
+          ctx.fillStyle = tc.muted;
+          ctx.font = '13px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('No activities match the selected years and categories', w / 2, h / 2);
+          return null;
+        }
+
+        const maxDay = opts.ytdOnly ? Math.max(1, opts.ytdDay || 366) : 366;
+        let maxVal = 0;
+        for (const s of yearSeries) {
+          const v = s.cumByDay[maxDay - 1] || 0;
+          if (v > maxVal) maxVal = v;
+        }
+        maxVal = Math.max(1, maxVal * 1.08);
+
+        const padL = 56, padR = 16, padT = 14, padB = 26;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const xPx = (dayIdx) => padL + (dayIdx / Math.max(1, maxDay - 1)) * plotW;
+        const yPx = (v) => padT + plotH - (v / maxVal) * plotH;
+
+        // Horizontal grid
+        ctx.strokeStyle = tc.grid;
+        ctx.lineWidth = 1;
+        ctx.font = '10.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = tc.muted;
+        ctx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const y = padT + plotH - (i / 4) * plotH;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+          ctx.fillText(metricMeta.fmtAxis((i / 4) * maxVal), padL - 6, y + 3);
+        }
+
+        // Month labels
+        const monthStarts = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335];
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        ctx.textAlign = 'center';
+        ctx.fillStyle = tc.muted;
+        for (let m = 0; m < 12; m++) {
+          if (monthStarts[m] >= maxDay) break;
+          const x = xPx(monthStarts[m]);
+          ctx.fillText(monthNames[m], x + 12, h - 7);
+        }
+
+        // Draw oldest first so newest year sits cleanly on top
+        const drawOrder = [...yearSeries].sort((a, b) => a.year - b.year);
+        const newestYear = drawOrder[drawOrder.length - 1].year;
+
+        for (const s of drawOrder) {
+          const limit = Math.min(maxDay, s.lastActiveDay);
+          if (limit <= 0) continue;
+          ctx.beginPath();
+          for (let d = 0; d < limit; d++) {
+            const x = xPx(d), y = yPx(s.cumByDay[d]);
+            if (d === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = s.year === newestYear ? 2.6 : 1.8;
+          ctx.globalAlpha = s.year === newestYear ? 1 : 0.78;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+
+          // End dot
+          const endX = xPx(limit - 1), endY = yPx(s.cumByDay[limit - 1]);
+          ctx.fillStyle = s.color;
+          ctx.beginPath(); ctx.arc(endX, endY, s.year === newestYear ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Hover vertical crosshair
+        if (opts.hoverDay != null && opts.hoverDay >= 0 && opts.hoverDay < maxDay) {
+          const hx = xPx(opts.hoverDay);
+          ctx.strokeStyle = tc.muted;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + plotH); ctx.stroke();
+          ctx.setLineDash([]);
+          for (const s of drawOrder) {
+            if (opts.hoverDay < s.lastActiveDay) {
+              ctx.fillStyle = s.color;
+              ctx.beginPath(); ctx.arc(hx, yPx(s.cumByDay[opts.hoverDay]), 4, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = tc.surface; ctx.lineWidth = 1.5; ctx.stroke();
+            }
+          }
+        }
+
+        return { padL, plotW, maxDay };
+      },
+
+      drawYearMonthlyBars(canvas, yearSeries, metricMeta) {
+        const { ctx, w, h } = this.setupCanvas(canvas);
+        const tc = this.getThemeColors();
+        ctx.clearRect(0, 0, w, h);
+
+        if (!yearSeries.length) {
+          ctx.fillStyle = tc.muted;
+          ctx.font = '13px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('No monthly data to display', w / 2, h / 2);
+          return;
+        }
+
+        const ordered = [...yearSeries].sort((a, b) => a.year - b.year);
+        let maxVal = 0;
+        for (const s of ordered) {
+          for (let m = 0; m < 12; m++) if (s.monthly[m] > maxVal) maxVal = s.monthly[m];
+        }
+        maxVal = Math.max(1, maxVal * 1.1);
+
+        const padL = 56, padR = 12, padT = 14, padB = 26;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        ctx.strokeStyle = tc.grid;
+        ctx.lineWidth = 1;
+        ctx.font = '10.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = tc.muted;
+        ctx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const y = padT + plotH - (i / 4) * plotH;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+          ctx.fillText(metricMeta.fmtAxis((i / 4) * maxVal), padL - 6, y + 3);
+        }
+
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const slotW = plotW / 12;
+        const groupPad = Math.max(4, slotW * 0.16);
+        const usableW = slotW - groupPad * 2;
+        const barW = Math.max(2, usableW / ordered.length - (ordered.length > 1 ? 1.5 : 0));
+
+        for (let m = 0; m < 12; m++) {
+          const gx = padL + m * slotW + groupPad;
+          ordered.forEach((s, idx) => {
+            const v = s.monthly[m];
+            if (v <= 0) return;
+            const bh = (v / maxVal) * plotH;
+            const bx = gx + idx * (barW + 1.5);
+            ctx.fillStyle = s.color;
+            ctx.fillRect(bx, padT + plotH - bh, barW, bh);
+          });
+          ctx.fillStyle = tc.muted;
+          ctx.textAlign = 'center';
+          ctx.fillText(monthNames[m], padL + m * slotW + slotW / 2, h - 7);
+        }
       }
     };
 
@@ -4587,6 +4851,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
         filesFilterMode: 'all',
         filesSearch: '',
         filesSelectedIds: new Set(),
+        yearsTypes: new Set(['all']),
+        yearsMetric: 'distance',
+        yearsSelected: null,
+        yearsYtd: false,
+        yearsCumMeta: null,
+        yearsLastData: null,
         libraryScrollY: 0,
         importCancelled: false
       },
@@ -4703,6 +4973,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (this.state.activeView === 'library') this.renderVolumeChart();
         if (this.state.activeView === 'activity') this.renderActivityChart();
         if (this.state.activeView === 'segments') this.renderSegmentDetail();
+        if (this.state.activeView === 'years') this.renderYearsView();
       },
 
       toast(msg) {
@@ -4837,7 +5108,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.state.previousView = viewName;
         }
         this.state.activeView = viewName;
-        ['library', 'activity', 'map', 'points', 'segments', 'files'].forEach(v => {
+        ['library', 'activity', 'map', 'points', 'segments', 'years', 'files'].forEach(v => {
           document.getElementById('view-' + v).classList.toggle('hidden', v !== viewName);
         });
         document.querySelectorAll('.nav-tab').forEach(btn => {
@@ -4857,6 +5128,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (viewName === 'map') this.renderMapExplorer();
           else if (viewName === 'points') this.renderPointsView();
           else if (viewName === 'segments') this.renderSegmentsView();
+          else if (viewName === 'years') this.renderYearsView();
           else if (viewName === 'files') this.renderFilesView();
           else if (viewName === 'activity') this.renderActivityDetail();
         }
@@ -6294,6 +6566,195 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.toast(`Removed ${ids.length} file${ids.length === 1 ? '' : 's'} from library`);
       },
 
+      /* -------------------- VIEW 7: YEAR-BY-YEAR COMPARISON -------------------- */
+      renderYearsView() {
+        const YEAR_PALETTE = [
+          '#1d5b4c', '#d94f30', '#1e5da6', '#c67a10',
+          '#8c3b72', '#0f7682', '#2b8cbe', '#6b7280', '#7c3aed', '#b45309'
+        ];
+        const METRICS = {
+          distance: {
+            label: 'Distance (km)',
+            val: (a) => (a.distance || 0) / 1000,
+            fmtAxis: (v) => Math.round(v) + ' km',
+            fmtTip: (v) => v.toFixed(1) + ' km'
+          },
+          ascent: {
+            label: 'Ascent (m)',
+            val: (a) => a.elevGain || 0,
+            fmtAxis: (v) => Math.round(v).toLocaleString() + ' m',
+            fmtTip: (v) => '+' + Math.round(v).toLocaleString() + ' m'
+          },
+          time: {
+            label: 'Moving Time (h)',
+            val: (a) => (a.movingTime || 0) / 3600,
+            fmtAxis: (v) => v.toFixed(0) + ' h',
+            fmtTip: (v) => v.toFixed(1) + ' h'
+          },
+          count: {
+            label: 'Activities (#)',
+            val: () => 1,
+            fmtAxis: (v) => Math.round(v).toString(),
+            fmtTip: (v) => Math.round(v) + ' act'
+          }
+        };
+
+        const dayOfYear = (d) => {
+          // Map month/day onto a leap-year 366-day calendar so Feb 29 aligns cleanly
+          const monthOffsets = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335];
+          return monthOffsets[d.getMonth()] + (d.getDate() - 1);
+        };
+
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const ytdDay = dayOfYear(now) + 1; // 1..366
+
+        // Gather all available years across entire library
+        const allYearsSet = new Set();
+        for (const a of this.state.activities) {
+          if (a.startTime) allYearsSet.add(new Date(a.startTime).getFullYear());
+        }
+        const allYears = Array.from(allYearsSet).sort((a, b) => b - a); // newest first
+
+        if (!this.state.yearsSelected) {
+          this.state.yearsSelected = new Set(allYears);
+        } else {
+          // Ensure any newly imported years are included if none selected
+          if (this.state.yearsSelected.size === 0 && allYears.length) {
+            this.state.yearsSelected = new Set(allYears);
+          }
+        }
+
+        // Assign stable colors (newest year gets primary accent, etc.)
+        const yearColor = new Map();
+        allYears.forEach((y, idx) => yearColor.set(y, YEAR_PALETTE[idx % YEAR_PALETTE.length]));
+
+        // Render year selection chips
+        const chipBar = document.getElementById('years-chip-bar');
+        if (!allYears.length) {
+          chipBar.innerHTML = '<span style="font-size:12.5px; color:var(--text-muted);">Import activities to compare years.</span>';
+        } else {
+          chipBar.innerHTML = allYears.map(y => {
+            const active = this.state.yearsSelected.has(y);
+            const col = yearColor.get(y);
+            return `<button class="type-chip ${active ? 'active' : ''}" data-yr="${y}"><span class="cat-dot" style="background:${col};"></span>${y}</button>`;
+          }).join('');
+        }
+
+        // Filter activities by chosen category chips & YTD cutoff
+        const types = this.state.yearsTypes;
+        const ytdOnly = this.state.yearsYtd;
+        const metricKey = this.state.yearsMetric;
+        const metricMeta = METRICS[metricKey] || METRICS.distance;
+
+        const yearMap = new Map();
+        for (const y of allYears) {
+          if (!this.state.yearsSelected.has(y)) continue;
+          yearMap.set(y, {
+            year: y,
+            color: yearColor.get(y),
+            count: 0,
+            distance: 0,
+            ascent: 0,
+            movingTime: 0,
+            longest: 0,
+            biggestClimb: 0,
+            cats: { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0, other: 0 },
+            daily: new Float64Array(366),
+            cumByDay: new Float64Array(366),
+            monthly: new Float64Array(12),
+            lastActiveDay: y === currentYear ? ytdDay : 366
+          });
+        }
+
+        for (const a of this.state.activities) {
+          if (!a.startTime) continue;
+          if (!types.has('all') && !types.has(a.type)) continue;
+          const d = new Date(a.startTime);
+          const y = d.getFullYear();
+          const entry = yearMap.get(y);
+          if (!entry) continue;
+          const doy = dayOfYear(d); // 0..365
+          if (ytdOnly && doy >= ytdDay) continue;
+
+          entry.count++;
+          entry.distance += (a.distance || 0);
+          entry.ascent += (a.elevGain || 0);
+          entry.movingTime += (a.movingTime || 0);
+          if ((a.distance || 0) > entry.longest) entry.longest = a.distance || 0;
+          if ((a.elevGain || 0) > entry.biggestClimb) entry.biggestClimb = a.elevGain || 0;
+          entry.cats[a.type] = (entry.cats[a.type] || 0) + 1;
+
+          const mv = metricMeta.val(a);
+          entry.daily[doy] += mv;
+          entry.monthly[d.getMonth()] += mv;
+          if (doy + 1 > entry.lastActiveDay) entry.lastActiveDay = doy + 1;
+        }
+
+        const series = Array.from(yearMap.values()).sort((a, b) => b.year - a.year);
+        for (const s of series) {
+          let running = 0;
+          for (let i = 0; i < 366; i++) {
+            running += s.daily[i];
+            s.cumByDay[i] = running;
+          }
+        }
+
+        const ytdLabel = ytdOnly ? ` · YTD through ${now.toLocaleString('en-US', { month: 'short', day: 'numeric' })}` : '';
+        document.getElementById('years-cum-subtitle').textContent = metricMeta.label + ytdLabel;
+        document.getElementById('years-monthly-subtitle').textContent = metricMeta.label + ytdLabel;
+
+        this.state.yearsLastData = { series, metricMeta, ytdOnly, ytdDay };
+        requestAnimationFrame(() => {
+          this.state.yearsCumMeta = ChartEngine.drawYearCumulativeChart(
+            document.getElementById('years-cum-canvas'), series, metricMeta, { ytdOnly, ytdDay }
+          );
+          ChartEngine.drawYearMonthlyBars(document.getElementById('years-monthly-canvas'), series, metricMeta);
+        });
+
+        // Annual summary table with YoY % deltas vs previous year (y - 1)
+        const byYear = new Map(series.map(s => [s.year, s]));
+        const yoyHtml = (cur, prev) => {
+          if (prev == null || prev <= 0) return '';
+          const pct = Math.round(((cur - prev) / prev) * 100);
+          const sign = pct > 0 ? '+' : '';
+          return `<span class="yoy-delta ${pct >= 0 ? 'yoy-pos' : 'yoy-neg'}">${sign}${pct}%</span>`;
+        };
+
+        const tbody = document.getElementById('years-tbody');
+        if (!series.length) {
+          tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:28px; color:var(--text-muted);">No years selected or no matching activities.</td></tr>';
+          return;
+        }
+
+        const catKeys = ['run', 'trailrun', 'hike', 'mountaineering', 'mountainbiking', 'cycling', 'skiing', 'other'];
+        tbody.innerHTML = series.map(s => {
+          const prev = byYear.get(s.year - 1);
+          const mixSegs = s.count > 0 ? catKeys.filter(k => s.cats[k] > 0).map(k => {
+            const pct = (s.cats[k] / s.count) * 100;
+            const lbl = (CATEGORY_META[k] || CATEGORY_META.other).label;
+            return `<span style="width:${pct.toFixed(1)}%; background:${CATEGORY_META[k].color};" title="${lbl}: ${s.cats[k]}"></span>`;
+          }).join('') : '';
+
+          return `
+            <tr data-filter-year="${s.year}" title="Click to view ${s.year} in Library">
+              <td class="mono" style="font-weight:700;">
+                <span class="cat-dot" style="display:inline-block; background:${s.color}; margin-right:7px;"></span>${s.year}
+              </td>
+              <td class="num mono">${s.count}</td>
+              <td class="num mono">${(s.distance / 1000).toFixed(1)} km${prev ? yoyHtml(s.distance, prev.distance) : ''}</td>
+              <td class="num mono">+${Math.round(s.ascent).toLocaleString()} m${prev ? yoyHtml(s.ascent, prev.ascent) : ''}</td>
+              <td class="num mono">${(s.movingTime / 3600).toFixed(1)} h</td>
+              <td class="num mono">${s.count ? (s.distance / 1000 / s.count).toFixed(1) + ' km' : '—'}</td>
+              <td class="num mono">${s.count ? '+' + Math.round(s.ascent / s.count) + ' m' : '—'}</td>
+              <td class="num mono">${s.longest ? (s.longest / 1000).toFixed(1) + ' km' : '—'}</td>
+              <td class="num mono">${s.biggestClimb ? '+' + Math.round(s.biggestClimb) + ' m' : '—'}</td>
+              <td><div class="cat-mix-bar">${mixSegs}</div></td>
+            </tr>
+          `;
+        }).join('');
+      },
+
       /* -------------------- MODALS -------------------- */
       showModal(title, bodyHtml, footerHtml) {
         const root = document.getElementById('modal-root');
@@ -7029,10 +7490,112 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
         });
 
+        // Year-by-Year Comparison view controls
+        document.getElementById('years-type-chips').onclick = (e) => {
+          const chip = e.target.closest('.type-chip[data-ytype]');
+          if (!chip) return;
+          const t = chip.dataset.ytype;
+          const set = this.state.yearsTypes;
+          if (t === 'all') {
+            set.clear(); set.add('all');
+          } else {
+            set.delete('all');
+            if (set.has(t)) set.delete(t); else set.add(t);
+            if (set.size === 0) set.add('all');
+          }
+          document.querySelectorAll('#years-type-chips .type-chip').forEach(c => {
+            c.classList.toggle('active', set.has(c.dataset.ytype));
+          });
+          this.renderYearsView();
+        };
+
+        document.getElementById('years-metric-toggle').onclick = (e) => {
+          const btn = e.target.closest('button[data-metric]');
+          if (!btn) return;
+          this.state.yearsMetric = btn.dataset.metric;
+          document.querySelectorAll('#years-metric-toggle button').forEach(b => {
+            b.classList.toggle('active', b.dataset.metric === this.state.yearsMetric);
+          });
+          this.renderYearsView();
+        };
+
+        document.getElementById('years-ytd-toggle').onchange = (e) => {
+          this.state.yearsYtd = e.target.checked;
+          this.renderYearsView();
+        };
+
+        document.getElementById('years-chip-bar').onclick = (e) => {
+          const chip = e.target.closest('.type-chip[data-yr]');
+          if (!chip || !this.state.yearsSelected) return;
+          const yr = parseInt(chip.dataset.yr, 10);
+          if (this.state.yearsSelected.has(yr)) {
+            if (this.state.yearsSelected.size > 1) this.state.yearsSelected.delete(yr);
+          } else {
+            this.state.yearsSelected.add(yr);
+          }
+          this.renderYearsView();
+        };
+
+        document.getElementById('years-tbody').onclick = (e) => {
+          const tr = e.target.closest('tr[data-filter-year]');
+          if (!tr) return;
+          const yr = tr.dataset.filterYear;
+          document.getElementById('f-sdate-min').value = `${yr}-01-01`;
+          document.getElementById('f-sdate-max').value = `${yr}-12-31`;
+          this.state.filters.sdateMin = `${yr}-01-01`;
+          this.state.filters.sdateMax = `${yr}-12-31`;
+          this.switchView('library');
+          this.toast(`Filtered Library to ${yr}`);
+        };
+
+        // Interactive hover crosshair on Cumulative Year chart
+        const yCumCanvas = document.getElementById('years-cum-canvas');
+        const yCumTip = document.getElementById('years-cum-tooltip');
+        yCumCanvas.addEventListener('mousemove', (e) => {
+          const meta = this.state.yearsCumMeta;
+          const last = this.state.yearsLastData;
+          if (!meta || !last || !last.series.length) return;
+          const rect = yCumCanvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          if (x < meta.padL || x > meta.padL + meta.plotW) {
+            yCumTip.style.display = 'none';
+            return;
+          }
+          const dayIdx = Math.max(0, Math.min(meta.maxDay - 1, Math.round(((x - meta.padL) / meta.plotW) * (meta.maxDay - 1))));
+          ChartEngine.drawYearCumulativeChart(yCumCanvas, last.series, last.metricMeta, {
+            ytdOnly: last.ytdOnly, ytdDay: last.ytdDay, hoverDay: dayIdx
+          });
+          // Convert dayIdx (0..365 on leap year 2024) to "Mon DD"
+          const dt = new Date(2024, 0, 1 + dayIdx);
+          const dateLbl = dt.toLocaleString('en-US', { month: 'short', day: 'numeric' });
+          const lines = [`<strong>${dateLbl}</strong>`];
+          for (const s of last.series) {
+            if (dayIdx < s.lastActiveDay) {
+              lines.push(`<span style="color:${s.color};">●</span> ${s.year}: ${last.metricMeta.fmtTip(s.cumByDay[dayIdx])}`);
+            }
+          }
+          yCumTip.innerHTML = lines.join('<br/>');
+          yCumTip.style.display = 'block';
+          const tx = Math.min(rect.width - yCumTip.offsetWidth - 10, Math.max(10, x + 14));
+          const ty = Math.max(10, e.clientY - rect.top - 24);
+          yCumTip.style.left = tx + 'px';
+          yCumTip.style.top = ty + 'px';
+        });
+        yCumCanvas.addEventListener('mouseleave', () => {
+          yCumTip.style.display = 'none';
+          const last = this.state.yearsLastData;
+          if (last) {
+            ChartEngine.drawYearCumulativeChart(yCumCanvas, last.series, last.metricMeta, {
+              ytdOnly: last.ytdOnly, ytdDay: last.ytdDay
+            });
+          }
+        });
+
         // Resize charts cleanly
         window.addEventListener('resize', () => {
           if (this.state.activeView === 'library') this.renderVolumeChart();
           if (this.state.activeView === 'activity' && this.state.activityViewMode !== 'map') this.renderActivityChart();
+          if (this.state.activeView === 'years') this.renderYearsView();
           if (this.state.activeView === 'segments') {
             const seg = this.state.segments.find(s => s.id === this.state.selectedSegmentId);
             const c = document.getElementById('seg-trend-canvas');
