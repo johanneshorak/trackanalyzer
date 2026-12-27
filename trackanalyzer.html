@@ -6,9 +6,8 @@
   <title>TrackAnalyzer — FIT &amp; GPX Activity Library, Map &amp; Segment Studio</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d5b4c'/%3E%3Cpath d='M6 23l7-12 4.5 7.5L21 14l5 9H6z' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <meta name="description" content="Standalone client-side analyzer for FIT and GPX runs, trailruns, hikes, and mountaineering tracks with interactive maps, graphs, geographic points, and segments." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.opentopomap.org https://server.arcgisonline.com https://*.basemaps.cartocdn.com; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <!-- Leaflet 1.9.4 (inlined for standalone security — zero external JS imports) -->
   <style>/* required styles */
 
@@ -2796,8 +2795,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
       },
 
       catBadgeHtml(type) {
-        const meta = CATEGORY_META[type] || CATEGORY_META.other;
-        return `<span class="cat-badge cat-${type || 'other'}"><span class="cat-dot"></span>${meta.label}</span>`;
+        const safeType = Object.prototype.hasOwnProperty.call(CATEGORY_META, type) ? type : 'other';
+        const meta = CATEGORY_META[safeType];
+        return `<span class="cat-badge cat-${safeType}"><span class="cat-dot"></span>${meta.label}</span>`;
       },
 
       colorForValue(t) {
@@ -4661,7 +4661,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       poiIcon(iconChar = '📍') {
         return L.divIcon({
           className: '',
-          html: `<div class="poi-marker-pin"><span>${iconChar}</span></div>`,
+          html: `<div class="poi-marker-pin"><span>${Utils.escapeHtml(iconChar || '📍')}</span></div>`,
           iconSize: [26, 26],
           iconAnchor: [13, 26],
           popupAnchor: [0, -24]
@@ -6023,7 +6023,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const seg = this.state.segments.find(s => s.id === this.state.highlightSegmentId);
           if (seg) {
             L.polyline(seg.coords, { color: '#111619', weight: 8, opacity: 0.35 }).addTo(this.maps.activityOverlayLayer);
-            L.polyline(seg.coords, { color: '#f59e0b', weight: 4.5, opacity: 1 }).bindTooltip(seg.name).addTo(this.maps.activityOverlayLayer);
+            L.polyline(seg.coords, { color: '#f59e0b', weight: 4.5, opacity: 1 }).bindTooltip(Utils.escapeHtml(seg.name)).addTo(this.maps.activityOverlayLayer);
           }
         }
 
@@ -6325,7 +6325,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 <span class="mono" style="font-size:12px; color:#546069;">
                   ${Utils.formatLocalDate(act.startTime)} · ${Utils.formatDistance(act.distance)} · +${act.elevGain}m
                 </span><br/>
-                <button class="btn btn-primary btn-sm" style="margin-top:8px; width:100%;" onclick="window.__openAct('${act.id}')">Open Activity</button>
+                <button class="btn btn-primary btn-sm" style="margin-top:8px; width:100%;" data-ta-action="open-act" data-ta-id="${Utils.escapeHtml(act.id)}">Open Activity</button>
               </div>
             `)
             .openOn(map);
@@ -6460,7 +6460,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (this.state.explorerLayers.segments) {
           for (const seg of this.state.segments) {
             L.polyline(seg.coords, { color: '#f59e0b', weight: 4.5, opacity: 0.9, dashArray: '6,4' })
-              .bindPopup(`<strong>Segment: ${Utils.escapeHtml(seg.name)}</strong><br/>${Utils.formatDistance(seg.distance)} · +${seg.elevGain}m<br/><button class="btn btn-sm" style="margin-top:6px;" onclick="window.__openSeg('${seg.id}')">View Segment Stats</button>`)
+              .bindPopup(`<strong>Segment: ${Utils.escapeHtml(seg.name)}</strong><br/>${Utils.formatDistance(seg.distance)} · +${seg.elevGain}m<br/><button class="btn btn-sm" style="margin-top:6px;" data-ta-action="open-seg" data-ta-id="${Utils.escapeHtml(seg.id)}">View Segment Stats</button>`)
               .addTo(this.maps.explorerSegLayer);
           }
         }
@@ -6471,7 +6471,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             const visits = Analytics.matchPointAcrossLibrary(p, this.state.activities).length;
             L.circle([p.lat, p.lon], { radius: p.radius || 75, color: '#1d5b4c', weight: 1.5, fillOpacity: 0.12 }).addTo(this.maps.explorerPoiLayer);
             L.marker([p.lat, p.lon], { icon: MapHelper.poiIcon(p.icon) })
-              .bindPopup(`<strong>${Utils.escapeHtml(p.name)}</strong><br/>Visited in <strong>${visits}</strong> activit${visits === 1 ? 'y' : 'ies'}<br/><button class="btn btn-sm" style="margin-top:6px;" onclick="window.__openPoi('${p.id}')">Inspect Point</button>`)
+              .bindPopup(`<strong>${Utils.escapeHtml(p.name)}</strong><br/>Visited in <strong>${visits}</strong> activit${visits === 1 ? 'y' : 'ies'}<br/><button class="btn btn-sm" style="margin-top:6px;" data-ta-action="open-poi" data-ta-id="${Utils.escapeHtml(p.id)}">Inspect Point</button>`)
               .addTo(this.maps.explorerPoiLayer);
           }
         }
@@ -6521,7 +6521,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <p style="color:var(--text-secondary); max-width:460px; margin:0 auto 18px;">
                 Define any geographic point—either by entering coordinates, dropping a pin on the Map Explorer, or clicking <strong>+ Point</strong> while viewing a track. TrackAnalyzer automatically counts every run, trailrun, hike, and mountaineering tour that reached it.
               </p>
-              <button class="btn btn-primary" onclick="window.__newPoiModal()">+ Create Geographic Point</button>
+              <button class="btn btn-primary" data-ta-action="new-poi">+ Create Geographic Point</button>
             </div>
           `;
           return;
@@ -6535,9 +6535,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         listEl.innerHTML = this.state.points.map(p => {
           const visits = Analytics.matchPointAcrossLibrary(p, scopedActs).length;
           return `
-            <div class="master-item ${p.id === this.state.selectedPointId ? 'active' : ''}" data-poi-id="${p.id}">
+            <div class="master-item ${p.id === this.state.selectedPointId ? 'active' : ''}" data-poi-id="${Utils.escapeHtml(p.id)}">
               <div class="master-item-top">
-                <span class="master-item-name">${p.icon || '📍'} ${Utils.escapeHtml(p.name)}</span>
+                <span class="master-item-name">${Utils.escapeHtml(p.icon || '📍')} ${Utils.escapeHtml(p.name)}</span>
                 <span class="nav-badge">${visits}</span>
               </div>
               <div class="master-item-meta mono">
@@ -6570,7 +6570,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           <div class="panel" style="padding:18px;">
             <div class="panel-header" style="margin-bottom:12px;">
               <div>
-                <h2 style="margin:0; font-size:19px;">${poi.icon || '📍'} ${Utils.escapeHtml(poi.name)}</h2>
+                <h2 style="margin:0; font-size:19px;">${Utils.escapeHtml(poi.icon || '📍')} ${Utils.escapeHtml(poi.name)}</h2>
                 <div class="mono" style="font-size:12px; color:var(--text-muted); margin-top:2px;">
                   ${poi.lat.toFixed(5)}, ${poi.lon.toFixed(5)} ${poi.ele != null ? '· ' + poi.ele + ' m' : ''}
                 </div>
@@ -6698,7 +6698,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <p style="color:var(--text-secondary); max-width:480px; margin:0 auto 18px;">
                 Open any activity from your Library, click <strong>+ Segment</strong>, and drag directly on the elevation chart to define a segment. TrackAnalyzer will automatically find all matching efforts across your entire library and calculate PRs, VAM, and trends.
               </p>
-              <button class="btn btn-primary" onclick="window.__goLibrary()">Go to Library</button>
+              <button class="btn btn-primary" data-ta-action="go-library">Go to Library</button>
             </div>
           `;
           return;
@@ -7937,12 +7937,18 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       /* -------------------- EVENT BINDINGS -------------------- */
       bindEvents() {
-        // Global inline popup helpers
-        window.__openAct = (id) => this.openActivity(id);
-        window.__openPoi = (id) => { this.state.selectedPointId = id; this.switchView('points'); };
-        window.__openSeg = (id) => { this.state.selectedSegmentId = id; this.switchView('segments'); };
-        window.__newPoiModal = () => this.openNewPointModal();
-        window.__goLibrary = () => this.switchView('library');
+        // Delegated action handler (replaces inline onclick attributes)
+        document.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-ta-action]');
+          if (!btn) return;
+          const action = btn.dataset.taAction;
+          const id = btn.dataset.taId;
+          if (action === 'open-act' && id) this.openActivity(id);
+          else if (action === 'open-poi' && id) { this.state.selectedPointId = id; this.switchView('points'); }
+          else if (action === 'open-seg' && id) { this.state.selectedSegmentId = id; this.switchView('segments'); }
+          else if (action === 'new-poi') this.openNewPointModal();
+          else if (action === 'go-library') this.switchView('library');
+        });
 
         // Header nav
         document.getElementById('brand-home').onclick = () => this.switchView('library');
