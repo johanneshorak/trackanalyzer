@@ -7423,25 +7423,44 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const source = opts.source || 'sync';
         const label = opts.label || '';
         const shouldShowReport = source === 'sync' || source === 'folder' || source === 'files';
-
-        // Auto-load portable sidecar file (trackanalyzer.state.json) if present in the folder!
+        const supported = fileEntries.filter(e => /\.(fit|gpx)(\.gz)?$/i.test(e.file.name));
         const stateCandidates = fileEntries.filter(e => /^trackanalyzer\.state(\s*\(\d+\))?\.json$/i.test(e.file.name));
         stateCandidates.sort((a, b) => (b.file.lastModified || 0) - (a.file.lastModified || 0));
         const stateEntry = stateCandidates[0] || null;
+        const isInitialEmptyImport = this.state.activities.length === 0 && this.state.points.length === 0 && this.state.segments.length === 0;
         let loadedStateFile = false;
         let loadedStateJson = null;
+        let newerStateNotice = false;
+
         if (stateEntry) {
-          try {
-            loadedStateJson = JSON.parse(await stateEntry.file.text());
-            await this.applyStateData(loadedStateJson, true);
-            loadedStateFile = true;
-          } catch (err) {
-            console.warn('Could not parse trackanalyzer.state.json:', err);
-            this.toast(`Warning: could not parse ${stateEntry.file.name}`);
+          // Auto-apply sidecar state file ONLY when:
+          // 1. User dropped/selected ONLY a state JSON file (no track files), OR
+          // 2. Local library is empty (initial folder import on a fresh browser/device).
+          // During Sync Folder on an already-populated library, never overwrite newer local edits.
+          if (supported.length === 0 || isInitialEmptyImport) {
+            try {
+              loadedStateJson = JSON.parse(await stateEntry.file.text());
+              await this.applyStateData(loadedStateJson, true);
+              const ts = Date.parse(loadedStateJson.exportedAt || '') || stateEntry.file.lastModified || Date.now();
+              try { await Storage.putMeta('lastStateFileTs', ts); } catch {}
+              loadedStateFile = true;
+            } catch (err) {
+              console.warn('Could not parse trackanalyzer.state.json:', err);
+              this.toast(`Warning: could not parse ${stateEntry.file.name}`);
+            }
+          } else {
+            try {
+              const parsed = JSON.parse(await stateEntry.file.text());
+              const fileTs = Date.parse(parsed.exportedAt || '') || stateEntry.file.lastModified || 0;
+              const lastAppliedTs = Number(await Storage.getMeta('lastStateFileTs')) || 0;
+              const lastExportTs = Number(this.getExportReminder().lastExportTs) || 0;
+              if (fileTs > Math.max(lastAppliedTs, lastExportTs) + 5000) {
+                newerStateNotice = true;
+              }
+            } catch {}
           }
         }
 
-        const supported = fileEntries.filter(e => /\.(fit|gpx)(\.gz)?$/i.test(e.file.name));
         if (!supported.length) {
           if (loadedStateFile) {
             this.renderLibrary();
@@ -7609,6 +7628,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
             if (skippedDeletedList.length) msgParts.push(`${skippedDeletedList.length} deleted skipped`);
             this.toast(msgParts.join(' · '));
           }
+          if (newerStateNotice) {
+            this.toast('Newer trackanalyzer.state.json found in folder — use Data → Import State File to load it.');
+          }
           return;
         }
 
@@ -7736,6 +7758,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (skippedDeletedList.length) parts.push(`${skippedDeletedList.length} deleted skipped`);
           if (failedList.length) parts.push(`${failedList.length} could not be parsed`);
           this.toast(parts.join(' · '));
+        }
+        if (newerStateNotice) {
+          this.toast('Newer trackanalyzer.state.json found in folder — use Data → Import State File to load it.');
         }
       },
 
@@ -10624,6 +10649,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         this.updateBadges();
         if (!silent) {
+          const appliedTs = Date.parse(data.exportedAt || '') || Date.now();
+          try { await Storage.putMeta('lastStateFileTs', appliedTs); } catch {}
           if (this.state.activeView === 'library') this.renderLibrary();
           else if (this.state.activeView === 'points') this.renderPointsView();
           else if (this.state.activeView === 'segments') this.renderSegmentsView();
@@ -10640,7 +10667,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
       },
 
       async saveStateToFolderOrDownload(forceDownload = false) {
-        const payload = JSON.stringify(this.buildStateExport(), null, 2);
+        const exportObj = this.buildStateExport();
+        const exportTs = Date.parse(exportObj.exportedAt || '') || Date.now();
+        const payload = JSON.stringify(exportObj, null, 2);
         if (!forceDownload && typeof window.showDirectoryPicker === 'function') {
           try {
             let handle = await Storage.getMeta('linkedFolder');
@@ -10652,7 +10681,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 const writable = await fileHandle.createWritable();
                 await writable.write(payload);
                 await writable.close();
-                this.saveExportReminder({ lastExportTs: Date.now(), snoozeUntilTs: 0 });
+                this.saveExportReminder({ lastExportTs: exportTs, snoozeUntilTs: 0 });
+                try { await Storage.putMeta('lastStateFileTs', exportTs); } catch {}
                 this.toast(`Saved trackanalyzer.state.json directly into "${handle.name}"`);
                 return;
               }
@@ -10669,7 +10699,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         a.download = 'trackanalyzer.state.json';
         a.click();
         URL.revokeObjectURL(url);
-        this.saveExportReminder({ lastExportTs: Date.now(), snoozeUntilTs: 0 });
+        this.saveExportReminder({ lastExportTs: exportTs, snoozeUntilTs: 0 });
+        try { await Storage.putMeta('lastStateFileTs', exportTs); } catch {}
         this.toast('Downloaded trackanalyzer.state.json — place it in your tracks folder for automatic restore');
       },
 
