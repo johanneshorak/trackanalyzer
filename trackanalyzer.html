@@ -1640,6 +1640,41 @@ svg.leaflet-image-layer.leaflet-interactive path {
       background: var(--accent-soft);
     }
 
+    table.data-table tbody tr.recent-import-row {
+      background: rgba(14, 165, 233, 0.075);
+      box-shadow: inset 3px 0 0 #0ea5e9;
+    }
+
+    [data-theme="dark"] table.data-table tbody tr.recent-import-row {
+      background: rgba(56, 189, 248, 0.11);
+      box-shadow: inset 3px 0 0 #38bdf8;
+    }
+
+    table.data-table tbody tr.recent-import-row.is-selected {
+      background: var(--accent-soft);
+    }
+
+    .recent-import-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      margin-left: 6px;
+      border-radius: 99px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(14, 165, 233, 0.16);
+      color: #0284c7;
+      vertical-align: middle;
+      flex: 0 0 auto;
+    }
+
+    [data-theme="dark"] .recent-import-pill {
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+    }
+
     .bulk-preview-list {
       display: flex;
       flex-direction: column;
@@ -3044,6 +3079,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
         return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
       },
 
+      timestampFromUid(id) {
+        if (typeof id !== 'string') return 0;
+        const parts = id.split('_');
+        if (parts.length < 3) return 0;
+        const ts = parseInt(parts[1], 36);
+        return Number.isFinite(ts) ? ts : 0;
+      },
+
       escapeHtml(str) {
         if (str == null) return '';
         return String(str)
@@ -3764,8 +3807,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const track = Utils.decimateTrack(rawTrack, 1600);
         const bbox = Utils.computeBBox(track.lat, track.lon);
 
+        const nowTs = Date.now();
+        this._lastImportedAt = nowTs > (this._lastImportedAt || 0) ? nowTs : (this._lastImportedAt + 1);
         const actObj = {
           id: Utils.uid('act'),
+          importedAt: this._lastImportedAt,
           fingerprint: '',
           title,
           fileName,
@@ -5630,6 +5676,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
           safeBottom = H * 0.78;
         }
 
+        const titleDeltaY = ((Number(cfg.titleOffsetY) || 0) / 100) * H;
+        const elevDeltaY = ((Number(cfg.elevOffsetY) || 0) / 100) * H;
+        const trackDeltaY = ((Number(cfg.trackOffsetY) || 0) / 100) * H;
+        const statsDeltaY = ((Number(cfg.statsOffsetY) || 0) / 100) * H;
+
         let tilesFailed = 0;
         let tilesTotal = 0;
         let mapProjection = null;
@@ -5691,7 +5742,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const boxW = Math.max(240, W - padX * 2 - 40);
           const boxH = Math.max(240, safeBottom - safeTop);
           const boxCenterX = W / 2;
-          const boxCenterY = (safeTop + safeBottom) / 2;
+          const boxCenterY = (safeTop + safeBottom) / 2 + trackDeltaY;
 
           let bestZ = 2;
           const maxFitZ = Math.min(layer.maxZoom, 17);
@@ -5816,7 +5867,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             const drawW = spanX * scale;
             const drawH = spanY * scale;
             const cx = isPortrait ? W / 2 : W - padX - drawW / 2 - 20;
-            const cy = (safeTop + safeBottom) / 2;
+            const cy = (safeTop + safeBottom) / 2 + trackDeltaY;
             const left = cx - drawW / 2;
             const top = cy - drawH / 2;
 
@@ -5962,14 +6013,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return h;
         };
 
+        let baseHeaderY = padTop;
+        let baseElevY = padTop;
+        let baseStatsY = H - padBottom - statsHeightEst;
+
         if (cfg.layout === 'split') {
-          if (hasHeader) drawHeaderAt(padTop);
-          const bottomStatsY = H - padBottom - statsHeightEst;
-          if (stats.length) drawStatsAt(bottomStatsY);
-          if (showElev) {
-            const elevY = bottomStatsY - elevHeightEst - (stats.length ? 26 : 0);
-            drawElevAt(elevY, elevHeightEst);
-          }
+          baseHeaderY = padTop;
+          baseStatsY = H - padBottom - statsHeightEst;
+          baseElevY = baseStatsY - elevHeightEst - (stats.length ? 26 : 0);
         } else if (cfg.layout === 'bottom') {
           const hdrH = measureHeaderHeight();
           const totalBlockH =
@@ -5977,16 +6028,25 @@ svg.leaflet-image-layer.leaflet-interactive path {
             (showElev ? elevHeightEst + 24 : 0) +
             statsHeightEst;
           let y = H - padBottom - totalBlockH;
-          if (hasHeader) y = drawHeaderAt(y) + 16;
-          if (showElev) y = drawElevAt(y, elevHeightEst) + 24;
-          if (stats.length) drawStatsAt(y);
+          baseHeaderY = y;
+          if (hasHeader) y += hdrH + 16;
+          baseElevY = y;
+          if (showElev) y += elevHeightEst + 24;
+          baseStatsY = y;
         } else {
           // 'top'
           let y = padTop;
-          if (hasHeader) y = drawHeaderAt(y) + 18;
-          if (stats.length) y = drawStatsAt(y) + 18;
-          if (showElev) drawElevAt(y, elevHeightEst);
+          const hdrH = measureHeaderHeight();
+          baseHeaderY = y;
+          if (hasHeader) y += hdrH + 18;
+          baseStatsY = y;
+          if (stats.length) y += statsHeightEst + 18;
+          baseElevY = y;
         }
+
+        if (hasHeader) drawHeaderAt(baseHeaderY + titleDeltaY);
+        if (showElev) drawElevAt(baseElevY + elevDeltaY, elevHeightEst);
+        if (stats.length) drawStatsAt(baseStatsY + statsDeltaY);
 
         return { W, H, tilesTotal, tilesFailed };
       },
@@ -6604,6 +6664,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
         menu.style.left = `${Math.round(left)}px`;
         menu.style.top = `${Math.round(top)}px`;
+      },
+
+      getRecentImportIds(limit = 5) {
+        if (!this.state.activities.length) return new Set();
+        const ranked = [...this.state.activities].sort((a, b) => {
+          const ta = Number(a.importedAt) || Utils.timestampFromUid(a.id) || 0;
+          const tb = Number(b.importedAt) || Utils.timestampFromUid(b.id) || 0;
+          if (tb !== ta) return tb - ta;
+          return (b.startTime || 0) - (a.startTime || 0);
+        });
+        return new Set(ranked.slice(0, limit).map(a => a.id));
       },
 
       renderBulkBarHtml(prefix) {
@@ -7392,14 +7463,20 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return;
         }
 
+        const recentIds = this.getRecentImportIds(5);
         tbody.innerHTML = list.map(a => {
           const isSel = this.state.bulkSelectedIds.has(a.id);
+          const isRecent = recentIds.has(a.id);
+          const rowClasses = [isSel ? 'is-selected' : '', isRecent ? 'recent-import-row' : ''].filter(Boolean).join(' ');
+          const recentPill = isRecent ? '<span class="recent-import-pill" title="One of the 5 most recently imported activities">New</span>' : '';
           return `
-          <tr class="${isSel ? 'is-selected' : ''}" data-act-id="${Utils.escapeHtml(a.id)}" data-full-title="${Utils.escapeHtml(a.title)}">
+          <tr class="${rowClasses}" data-act-id="${Utils.escapeHtml(a.id)}" data-full-title="${Utils.escapeHtml(a.title)}">
             <td class="act-check-cell"><input type="checkbox" class="act-row-check" data-act-select-id="${Utils.escapeHtml(a.id)}" ${isSel ? 'checked' : ''} aria-label="Select ${Utils.escapeHtml(a.title)}" /></td>
             <td>${Utils.catBadgeHtml(a.type, a.id)}</td>
             <td>
-              <div class="activity-title-cell" title="${Utils.escapeHtml(a.title)}">${Utils.escapeHtml(a.title)}</div>
+              <div style="display:flex; align-items:center;">
+                <div class="activity-title-cell" title="${Utils.escapeHtml(a.title)}">${Utils.escapeHtml(a.title)}</div>${recentPill}
+              </div>
               <div class="activity-subpath" title="${Utils.escapeHtml(a.relativePath)}">${Utils.escapeHtml(a.format)} · ${Utils.escapeHtml(a.relativePath)}</div>
             </td>
             <td class="mono">${Utils.formatDateTime(a.startTime)}</td>
@@ -8181,21 +8258,27 @@ svg.leaflet-image-layer.leaflet-interactive path {
                   <th class="num">Closest</th>
                 </tr></thead>
                 <tbody id="points-matches-tbody">
-                  ${matches.length ? matches.map(m => {
-                    const isSel = this.state.bulkSelectedIds.has(m.activity.id);
-                    return `
-                    <tr class="${isSel ? 'is-selected' : ''}" data-open-act="${Utils.escapeHtml(m.activity.id)}" data-hl-poi="${Utils.escapeHtml(poi.id)}" data-full-title="${Utils.escapeHtml(m.activity.title)}">
+                  ${(() => {
+                    const recentIds = this.getRecentImportIds(5);
+                    return matches.length ? matches.map(m => {
+                      const isSel = this.state.bulkSelectedIds.has(m.activity.id);
+                      const isRecent = recentIds.has(m.activity.id);
+                      const rowClasses = [isSel ? 'is-selected' : '', isRecent ? 'recent-import-row' : ''].filter(Boolean).join(' ');
+                      const recentPill = isRecent ? '<span class="recent-import-pill" title="One of the 5 most recently imported activities">New</span>' : '';
+                      return `
+                    <tr class="${rowClasses}" data-open-act="${Utils.escapeHtml(m.activity.id)}" data-hl-poi="${Utils.escapeHtml(poi.id)}" data-full-title="${Utils.escapeHtml(m.activity.title)}">
                       <td class="act-check-cell"><input type="checkbox" class="act-row-check" data-act-select-id="${Utils.escapeHtml(m.activity.id)}" ${isSel ? 'checked' : ''} aria-label="Select ${Utils.escapeHtml(m.activity.title)}" /></td>
                       <td class="mono">${Utils.formatDateTime(m.visitTime)}</td>
                       <td>${Utils.catBadgeHtml(m.activity.type, m.activity.id)}</td>
-                      <td><div class="activity-title-cell" title="${Utils.escapeHtml(m.activity.title)}">${Utils.escapeHtml(m.activity.title)}</div></td>
+                      <td><div style="display:flex; align-items:center;"><div class="activity-title-cell" title="${Utils.escapeHtml(m.activity.title)}">${Utils.escapeHtml(m.activity.title)}</div>${recentPill}</div></td>
                       <td class="num mono">${Utils.formatDistance(m.activity.distance)}</td>
                       <td class="num mono">+${m.activity.elevGain} m</td>
                       <td class="num mono">${m.passes}</td>
                       <td class="num mono">${m.closestDist} m</td>
                     </tr>
                   `;
-                  }).join('') : '<tr><td colspan="8" style="text-align:center; padding:22px; color:var(--text-muted);">No matching activities for the current category filter / radius.</td></tr>'}
+                    }).join('') : '<tr><td colspan="8" style="text-align:center; padding:22px; color:var(--text-muted);">No matching activities for the current category filter / radius.</td></tr>';
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -8422,15 +8505,20 @@ svg.leaflet-image-layer.leaflet-interactive path {
                   <th class="num">Avg HR</th>
                 </tr></thead>
                 <tbody id="segments-efforts-tbody">
-                  ${efforts.length ? efforts.map((e, idx) => {
-                    const delta = pr ? e.duration - pr.duration : 0;
-                    const isSel = this.state.bulkSelectedIds.has(e.activity.id);
-                    return `<tr class="${isSel ? 'is-selected' : ''}" data-open-act="${Utils.escapeHtml(e.activity.id)}" data-hl-seg="${Utils.escapeHtml(seg.id)}" data-full-title="${Utils.escapeHtml(e.activity.title)}">
+                  ${(() => {
+                    const recentIds = this.getRecentImportIds(5);
+                    return efforts.length ? efforts.map((e, idx) => {
+                      const delta = pr ? e.duration - pr.duration : 0;
+                      const isSel = this.state.bulkSelectedIds.has(e.activity.id);
+                      const isRecent = recentIds.has(e.activity.id);
+                      const rowClasses = [isSel ? 'is-selected' : '', isRecent ? 'recent-import-row' : ''].filter(Boolean).join(' ');
+                      const recentPill = isRecent ? '<span class="recent-import-pill" title="One of the 5 most recently imported activities">New</span>' : '';
+                      return `<tr class="${rowClasses}" data-open-act="${Utils.escapeHtml(e.activity.id)}" data-hl-seg="${Utils.escapeHtml(seg.id)}" data-full-title="${Utils.escapeHtml(e.activity.title)}">
                       <td class="act-check-cell"><input type="checkbox" class="act-row-check" data-act-select-id="${Utils.escapeHtml(e.activity.id)}" ${isSel ? 'checked' : ''} aria-label="Select ${Utils.escapeHtml(e.activity.title)}" /></td>
                       <td class="mono" style="font-weight:700;">${idx === 0 ? '🏆 1' : '#' + (idx + 1)}</td>
                       <td class="mono">${Utils.formatLocalDate(e.date)}</td>
                       <td>${Utils.catBadgeHtml(e.activity.type, e.activity.id)}</td>
-                      <td><div class="activity-title-cell" title="${Utils.escapeHtml(e.activity.title)}">${Utils.escapeHtml(e.activity.title)}</div></td>
+                      <td><div style="display:flex; align-items:center;"><div class="activity-title-cell" title="${Utils.escapeHtml(e.activity.title)}">${Utils.escapeHtml(e.activity.title)}</div>${recentPill}</div></td>
                       <td class="num mono" style="font-weight:600;">${Utils.formatDuration(e.duration)}</td>
                       <td class="num mono" style="color:var(--text-muted);">${idx === 0 ? 'PR' : '+' + Utils.formatDuration(delta)}</td>
                       <td class="num mono">${Utils.formatPace(e.pace)}</td>
@@ -8438,7 +8526,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
                       <td class="num mono">${e.vam ? e.vam + ' m/h' : '—'}</td>
                       <td class="num mono">${e.avgHr ? e.avgHr + ' bpm' : '—'}</td>
                     </tr>`;
-                  }).join('') : '<tr><td colspan="11" style="text-align:center; padding:22px; color:var(--text-muted);">No efforts matched for the current category filter / tolerance.</td></tr>'}
+                    }).join('') : '<tr><td colspan="11" style="text-align:center; padding:22px; color:var(--text-muted);">No efforts matched for the current category filter / tolerance.</td></tr>';
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -8678,11 +8767,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return;
         }
 
+        const recentIds = this.getRecentImportIds(5);
         tbody.innerHTML = rows.map(({ act, info }) => {
           const checked = this.state.filesSelectedIds.has(act.id) ? 'checked' : '';
-          const rowCls = info.isDup
+          const isRecent = recentIds.has(act.id);
+          const dupCls = info.isDup
             ? (info.isKeep ? 'dup-keep-row' : 'dup-group-row')
             : (info.isMaybeDup ? 'dup-maybe-row' : '');
+          const rowCls = [dupCls, isRecent ? 'recent-import-row' : ''].filter(Boolean).join(' ');
+          const recentPill = isRecent ? '<span class="recent-import-pill" title="One of the 5 most recently imported activities">New</span>' : '';
           const pills = [];
           if (info.isDup) {
             pills.push(info.isKeep
@@ -8708,7 +8801,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <td>
                 <div style="display:flex; align-items:center; gap:6px;">
                   ${Utils.catBadgeHtml(act.type, act.id)}
-                  <a href="#" data-open-file-act="${Utils.escapeHtml(act.id)}" data-title-cell="1" style="color:var(--text-primary); font-weight:600; text-decoration:none; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${Utils.escapeHtml(act.title)}">${Utils.escapeHtml(act.title)}</a>
+                  <a href="#" data-open-file-act="${Utils.escapeHtml(act.id)}" data-title-cell="1" style="color:var(--text-primary); font-weight:600; text-decoration:none; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${Utils.escapeHtml(act.title)}">${Utils.escapeHtml(act.title)}</a>${recentPill}
                 </div>
               </td>
               <td class="mono">${Utils.formatDateTime(act.startTime)}</td>
@@ -9008,6 +9101,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
           customTitle: act.title || '',
           titleFontSize: 64,
           layout: 'split',
+          titleOffsetY: 0,
+          elevOffsetY: 0,
+          trackOffsetY: 0,
+          statsOffsetY: 0,
           showElevOverlay: hasElev,
           showTrack: true,
           showTrackOverlay: hasGps,
@@ -9166,6 +9263,41 @@ svg.leaflet-image-layer.leaflet-interactive path {
                     <option value="#ff3b5c">Vivid Red</option>
                     <option value="#22d3ee">Cyan</option>
                   </select>
+                </div>
+              </div>
+
+              <div class="export-card-section">
+                <div style="display:flex; align-items:center; justify-content:space-between;">
+                  <div class="export-card-section-title">Vertical Positions</div>
+                  <button type="button" class="btn btn-sm" id="ec-pos-reset" style="padding:2px 8px; font-size:11.5px;">Reset</button>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Title</span>
+                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                    <input type="range" id="ec-pos-title" min="-40" max="40" step="1" value="0" style="flex:1;" />
+                    <span id="ec-pos-title-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Elevation Map</span>
+                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                    <input type="range" id="ec-pos-elev" min="-40" max="40" step="1" value="0" style="flex:1;" />
+                    <span id="ec-pos-elev-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Track</span>
+                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                    <input type="range" id="ec-pos-track" min="-40" max="40" step="1" value="0" style="flex:1;" />
+                    <span id="ec-pos-track-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span style="font-size:12px; color:var(--text-secondary);">Data Fields</span>
+                  <div style="display:flex; align-items:center; gap:6px; flex:1; max-width:175px;">
+                    <input type="range" id="ec-pos-stats" min="-40" max="40" step="1" value="0" style="flex:1;" />
+                    <span id="ec-pos-stats-val" class="mono" style="font-size:11.5px; width:38px; text-align:right;">0%</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -9431,6 +9563,33 @@ svg.leaflet-image-layer.leaflet-interactive path {
         };
         document.getElementById('ec-track-color').onchange = (e) => {
           cfg.trackColor = e.target.value;
+          scheduleRender();
+        };
+
+        // Vertical position sliders
+        const posBindings = [
+          ['ec-pos-title', 'ec-pos-title-val', 'titleOffsetY'],
+          ['ec-pos-elev', 'ec-pos-elev-val', 'elevOffsetY'],
+          ['ec-pos-track', 'ec-pos-track-val', 'trackOffsetY'],
+          ['ec-pos-stats', 'ec-pos-stats-val', 'statsOffsetY']
+        ];
+        const fmtPct = (v) => (v > 0 ? `+${v}%` : `${v}%`);
+        posBindings.forEach(([inpId, valId, key]) => {
+          const inp = document.getElementById(inpId);
+          const val = document.getElementById(valId);
+          inp.oninput = (e) => {
+            const v = Number(e.target.value) || 0;
+            cfg[key] = v;
+            val.textContent = fmtPct(v);
+            scheduleRender();
+          };
+        });
+        document.getElementById('ec-pos-reset').onclick = () => {
+          posBindings.forEach(([inpId, valId, key]) => {
+            cfg[key] = 0;
+            document.getElementById(inpId).value = '0';
+            document.getElementById(valId).textContent = '0%';
+          });
           scheduleRender();
         };
 
