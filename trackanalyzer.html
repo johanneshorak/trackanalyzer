@@ -10453,10 +10453,56 @@ svg.leaflet-image-layer.leaflet-interactive path {
         };
       },
 
+      showRecategorizeReport({ mode, scannedFiles = 0, filesWithCat = 0, totalActs = 0, changedList = [], skippedManual = 0, cancelled = false }) {
+        const summaryParts = [];
+        if (mode === 'folder') {
+          summaryParts.push(`${scannedFiles} file${scannedFiles === 1 ? '' : 's'} scanned`);
+          summaryParts.push(`${filesWithCat} with in-file category`);
+        } else {
+          summaryParts.push(`${totalActs} activit${totalActs === 1 ? 'y' : 'ies'} checked`);
+          summaryParts.push(`${filesWithCat} with cached file category`);
+        }
+        summaryParts.push(`${changedList.length} updated`);
+        if (skippedManual) summaryParts.push(`${skippedManual} manual kept`);
+        if (cancelled) summaryParts.push('cancelled early');
+
+        const maxShown = 60;
+        const rowsHtml = changedList.length
+          ? changedList.slice(0, maxShown).map(ch => {
+              const tagTxt = [ch.rawSport, ch.rawSubSport].filter(Boolean).join(' / ');
+              return `
+                <div class="bulk-preview-row">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:12.5px; word-break:break-word;">${Utils.escapeHtml(ch.title)}</strong>
+                    ${tagTxt ? `<span class="mono" style="font-size:11px; color:var(--text-muted);">file: ${Utils.escapeHtml(tagTxt)}</span>` : ''}
+                  </div>
+                  <div>${Utils.catBadgeHtml(ch.oldType)} → ${Utils.catBadgeHtml(ch.newType)}</div>
+                </div>
+              `;
+            }).join('') + (changedList.length > maxShown
+              ? `<div style="font-size:11.5px; color:var(--text-muted); padding-top:4px;">…and ${changedList.length - maxShown} more updated activities.</div>`
+              : '')
+          : `<div style="color:var(--text-secondary); padding:6px 2px;">All checked activities already match their inferred categories.</div>`;
+
+        this.showModal(
+          'Re-categorization Report',
+          `
+            <div class="mono" style="font-size:12px; color:var(--text-primary); background:var(--bg-subtle); padding:8px 10px; border-radius:var(--radius-sm); line-height:1.5;">
+              ${summaryParts.join(' · ')}
+            </div>
+            <div class="bulk-preview-list" style="max-height:300px;">
+              ${rowsHtml}
+            </div>
+          `,
+          `<button class="btn btn-primary" id="m-recat-report-ok">Done</button>`
+        );
+        document.getElementById('m-recat-report-ok').onclick = () => this.closeModal();
+      },
+
       async recategorizeFromCached(skipManual = true) {
-        let changed = 0;
         let matchedInFile = 0;
         let skippedManual = 0;
+        const changedList = [];
         const modified = [];
 
         for (const act of this.state.activities) {
@@ -10477,7 +10523,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
             maxEle: act.maxEle
           });
           if (nextType !== act.type || (!skipManual && act._editedType)) {
-            if (nextType !== act.type) changed++;
+            if (nextType !== act.type) {
+              changedList.push({
+                title: act.title,
+                oldType: act.type,
+                newType: nextType,
+                rawSport: act.rawSport,
+                rawSubSport: act.rawSubSport
+              });
+            }
             act.type = nextType;
             if (!skipManual) delete act._editedType;
             modified.push(act);
@@ -10496,169 +10550,219 @@ svg.leaflet-image-layer.leaflet-interactive path {
         else if (this.state.activeView === 'activity') this.renderActivityDetail();
         requestAnimationFrame(() => window.scrollTo(0, savedY));
 
-        this.toast(`Re-categorized ${changed} activit${changed === 1 ? 'y' : 'ies'} (${matchedInFile} with in-file tags${skippedManual ? `, ${skippedManual} manual kept` : ''})`);
+        this.showRecategorizeReport({
+          mode: 'cached',
+          filesWithCat: matchedInFile,
+          totalActs: this.state.activities.length,
+          changedList,
+          skippedManual
+        });
       },
 
       async recategorizeFromFolder(skipManual = true) {
-        let entries = null;
-        if (typeof window.showDirectoryPicker === 'function') {
-          try {
-            let handle = await Storage.getMeta('linkedFolder');
-            if (handle) {
-              let perm = await handle.queryPermission({ mode: 'read' });
-              if (perm !== 'granted') perm = await handle.requestPermission({ mode: 'read' });
-              if (perm !== 'granted') handle = null;
-            }
-            if (!handle) {
-              handle = await window.showDirectoryPicker({ mode: 'read' });
-              try { await Storage.putMeta('linkedFolder', handle); } catch {}
-              this.updateSyncButtonLabel(handle.name);
-            }
-            this.toast(`Reading in-file categories from "${handle.name}"…`);
-            entries = await this.walkDirectoryHandle(handle, handle.name);
-          } catch (err) {
-            if (err && err.name === 'AbortError') return;
-          }
-        }
-
-        if (!entries) {
-          entries = await new Promise((resolve) => {
-            const inp = document.createElement('input');
-            inp.type = 'file';
-            inp.webkitdirectory = true;
-            inp.multiple = true;
-            inp.onchange = () => {
-              const list = Array.from(inp.files || []).map(f => ({
-                file: f,
-                relativePath: f.webkitRelativePath || f.name
-              }));
-              resolve(list);
-            };
-            inp.click();
-          });
-          if (!entries || !entries.length) return;
-        }
-
-        const trackEntries = entries.filter(e => /\.(fit|gpx)(\.gz)?$/i.test(e.file.name));
-        if (!trackEntries.length) {
-          this.toast('No .fit or .gpx files found in the selected folder.');
-          return;
-        }
-
-        const normPath = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
-        const stripRoot = (p) => {
-          const n = normPath(p);
-          const idx = n.indexOf('/');
-          return idx >= 0 ? n.slice(idx + 1) : n;
-        };
-
-        const byRel = new Map();
-        const byStripped = new Map();
-        const byNameSize = new Map();
-        for (const act of this.state.activities) {
-          if (act.relativePath) {
-            byRel.set(normPath(act.relativePath), act);
-            byStripped.set(stripRoot(act.relativePath), act);
-          }
-          if (act.fileName && act.fileSize != null) {
-            const k = `${act.fileName.toLowerCase()}|${act.fileSize}`;
-            if (!byNameSize.has(k)) byNameSize.set(k, act);
-          }
-        }
-
-        const overlay = document.getElementById('import-progress-overlay');
+        const banner = document.getElementById('import-banner');
         const fill = document.getElementById('import-progress-fill');
         const statusEl = document.getElementById('import-status-text');
-        const fileEl = document.getElementById('import-file-text');
-        this.state.importCancelled = false;
-        overlay.classList.remove('hidden');
+        const fileEl = document.getElementById('import-file-name');
 
-        let inspected = 0;
-        let filesWithCat = 0;
-        const touchedIds = new Set();
-
-        for (let i = 0; i < trackEntries.length; i++) {
-          if (this.state.importCancelled) break;
-          const { file, relativePath } = trackEntries[i];
-          const act = byRel.get(normPath(relativePath)) ||
-            byStripped.get(stripRoot(relativePath)) ||
-            byNameSize.get(`${file.name.toLowerCase()}|${file.size}`);
-          if (!act) continue;
-
-          if (i % 8 === 0) {
-            fill.style.width = `${Math.round(((i + 1) / trackEntries.length) * 100)}%`;
-            statusEl.textContent = `Reading in-file categories (${i + 1} / ${trackEntries.length})…`;
-            fileEl.textContent = relativePath;
-            await new Promise(r => setTimeout(r, 0));
+        try {
+          let entries = null;
+          if (typeof window.showDirectoryPicker === 'function') {
+            try {
+              let handle = await Storage.getMeta('linkedFolder');
+              if (handle) {
+                let perm = await handle.queryPermission({ mode: 'read' });
+                if (perm !== 'granted') perm = await handle.requestPermission({ mode: 'read' });
+                if (perm !== 'granted') handle = null;
+              }
+              if (!handle) {
+                handle = await window.showDirectoryPicker({ mode: 'read' });
+                try { await Storage.putMeta('linkedFolder', handle); } catch {}
+                this.updateSyncButtonLabel(handle.name);
+              }
+              if (banner) {
+                banner.classList.remove('hidden');
+                if (statusEl) statusEl.textContent = `Scanning "${handle.name}" for .fit / .gpx files…`;
+                if (fill) fill.style.width = '0%';
+                if (fileEl) fileEl.textContent = '';
+              }
+              entries = await this.walkDirectoryHandle(handle, handle.name);
+            } catch (err) {
+              if (banner) banner.classList.add('hidden');
+              if (err && err.name === 'AbortError') return;
+            }
           }
+
+          if (!entries) {
+            entries = await new Promise((resolve) => {
+              const inp = document.createElement('input');
+              inp.type = 'file';
+              inp.webkitdirectory = true;
+              inp.multiple = true;
+              inp.className = 'hidden';
+              document.body.appendChild(inp);
+              let done = false;
+              const finish = (list) => {
+                if (done) return;
+                done = true;
+                inp.remove();
+                resolve(list);
+              };
+              inp.onchange = () => {
+                const list = Array.from(inp.files || []).map(f => ({
+                  file: f,
+                  relativePath: f.webkitRelativePath || f.name
+                }));
+                finish(list);
+              };
+              inp.addEventListener('cancel', () => finish([]));
+              inp.click();
+            });
+            if (!entries || !entries.length) return;
+          }
+
+          const trackEntries = entries.filter(e => /\.(fit|gpx)(\.gz)?$/i.test(e.file.name));
+          if (!trackEntries.length) {
+            if (banner) banner.classList.add('hidden');
+            this.toast('No .fit or .gpx files found in the selected folder.');
+            return;
+          }
+
+          const normPath = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+          const stripRoot = (p) => {
+            const n = normPath(p);
+            const idx = n.indexOf('/');
+            return idx >= 0 ? n.slice(idx + 1) : n;
+          };
+
+          const byRel = new Map();
+          const byStripped = new Map();
+          const byNameSize = new Map();
+          for (const act of this.state.activities) {
+            if (act.relativePath) {
+              byRel.set(normPath(act.relativePath), act);
+              byStripped.set(stripRoot(act.relativePath), act);
+            }
+            if (act.fileName && act.fileSize != null) {
+              const k = `${act.fileName.toLowerCase()}|${act.fileSize}`;
+              if (!byNameSize.has(k)) byNameSize.set(k, act);
+            }
+          }
+
+          this.state.importCancelled = false;
+          if (banner) banner.classList.remove('hidden');
+          if (statusEl) statusEl.textContent = `Reading in-file categories (0 / ${trackEntries.length})…`;
+          if (fill) fill.style.width = '0%';
+          if (fileEl) fileEl.textContent = '';
+
+          let inspected = 0;
+          let filesWithCat = 0;
+          const touchedIds = new Set();
 
           try {
-            let buf = await file.arrayBuffer();
-            if (/\.gz$/i.test(file.name) && typeof DecompressionStream !== 'undefined') {
-              const ds = new DecompressionStream('gzip');
-              const decompressed = new Response(new Blob([buf]).stream().pipeThrough(ds));
-              buf = await decompressed.arrayBuffer();
+            for (let i = 0; i < trackEntries.length; i++) {
+              if (this.state.importCancelled) break;
+              const { file, relativePath } = trackEntries[i];
+              const act = byRel.get(normPath(relativePath)) ||
+                byStripped.get(stripRoot(relativePath)) ||
+                byNameSize.get(`${file.name.toLowerCase()}|${file.size}`);
+              if (!act) continue;
+
+              if (i % 6 === 0 || i === trackEntries.length - 1) {
+                if (fill) fill.style.width = `${Math.round(((i + 1) / trackEntries.length) * 100)}%`;
+                if (statusEl) statusEl.textContent = `Reading in-file categories (${i + 1} / ${trackEntries.length})…`;
+                if (fileEl) fileEl.textContent = relativePath;
+                await new Promise(r => setTimeout(r, 0));
+              }
+
+              try {
+                let buf = await file.arrayBuffer();
+                if (/\.gz$/i.test(file.name) && typeof DecompressionStream !== 'undefined') {
+                  const ds = new DecompressionStream('gzip');
+                  const decompressed = new Response(new Blob([buf]).stream().pipeThrough(ds));
+                  buf = await decompressed.arrayBuffer();
+                }
+                const lowerName = file.name.replace(/\.gz$/i, '').toLowerCase();
+                let meta = { rawSport: '', rawSubSport: '' };
+                if (lowerName.endsWith('.fit')) {
+                  meta = FitParser.extractSportOnly(buf);
+                } else if (lowerName.endsWith('.gpx')) {
+                  const xmlText = new TextDecoder('utf-8').decode(buf);
+                  meta = GpxParser.extractSportOnly(xmlText);
+                }
+                inspected++;
+                if (meta.rawSport || meta.rawSubSport) filesWithCat++;
+                if (act.rawSport !== meta.rawSport || act.rawSubSport !== meta.rawSubSport) {
+                  act.rawSport = meta.rawSport || '';
+                  act.rawSubSport = meta.rawSubSport || '';
+                  touchedIds.add(act.id);
+                }
+              } catch {}
             }
-            const lowerName = file.name.replace(/\.gz$/i, '').toLowerCase();
-            let meta = { rawSport: '', rawSubSport: '' };
-            if (lowerName.endsWith('.fit')) {
-              meta = FitParser.extractSportOnly(buf);
-            } else if (lowerName.endsWith('.gpx')) {
-              const xmlText = new TextDecoder('utf-8').decode(buf);
-              meta = GpxParser.extractSportOnly(xmlText);
+          } finally {
+            if (banner) banner.classList.add('hidden');
+          }
+
+          const changedList = [];
+          let skippedManual = 0;
+          for (const act of this.state.activities) {
+            if (skipManual && act._editedType) {
+              skippedManual++;
+              continue;
             }
-            inspected++;
-            if (meta.rawSport || meta.rawSubSport) filesWithCat++;
-            if (act.rawSport !== meta.rawSport || act.rawSubSport !== meta.rawSubSport) {
-              act.rawSport = meta.rawSport || '';
-              act.rawSubSport = meta.rawSubSport || '';
+            const nextType = Categorizer.classify({
+              title: act.title,
+              relativePath: act.relativePath,
+              rawSport: act.rawSport,
+              rawSubSport: act.rawSubSport,
+              avgSpeedKmh: act.avgSpeed,
+              elevGain: act.elevGain,
+              distanceM: act.distance,
+              maxEle: act.maxEle
+            });
+            if (nextType !== act.type || (!skipManual && act._editedType)) {
+              if (nextType !== act.type) {
+                changedList.push({
+                  title: act.title,
+                  oldType: act.type,
+                  newType: nextType,
+                  rawSport: act.rawSport,
+                  rawSubSport: act.rawSubSport
+                });
+              }
+              act.type = nextType;
+              if (!skipManual) delete act._editedType;
               touchedIds.add(act.id);
             }
-          } catch {}
-        }
-
-        overlay.classList.add('hidden');
-
-        let changed = 0;
-        let skippedManual = 0;
-        for (const act of this.state.activities) {
-          if (skipManual && act._editedType) {
-            skippedManual++;
-            continue;
           }
-          const nextType = Categorizer.classify({
-            title: act.title,
-            relativePath: act.relativePath,
-            rawSport: act.rawSport,
-            rawSubSport: act.rawSubSport,
-            avgSpeedKmh: act.avgSpeed,
-            elevGain: act.elevGain,
-            distanceM: act.distance,
-            maxEle: act.maxEle
+
+          if (touchedIds.size) {
+            const modified = this.state.activities.filter(a => touchedIds.has(a.id));
+            await Storage.putMany('activities', modified);
+          }
+
+          const savedY = window.scrollY;
+          if (this.state.activeView === 'library') this.renderLibrary();
+          else if (this.state.activeView === 'files') this.renderFilesView();
+          else if (this.state.activeView === 'points') this.renderPointsView();
+          else if (this.state.activeView === 'segments') this.renderSegmentsView();
+          else if (this.state.activeView === 'years') this.renderYearsView();
+          else if (this.state.activeView === 'activity') this.renderActivityDetail();
+          requestAnimationFrame(() => window.scrollTo(0, savedY));
+
+          this.showRecategorizeReport({
+            mode: 'folder',
+            scannedFiles: inspected,
+            filesWithCat,
+            totalActs: this.state.activities.length,
+            changedList,
+            skippedManual,
+            cancelled: this.state.importCancelled
           });
-          if (nextType !== act.type || (!skipManual && act._editedType)) {
-            if (nextType !== act.type) changed++;
-            act.type = nextType;
-            if (!skipManual) delete act._editedType;
-            touchedIds.add(act.id);
-          }
+        } catch (err) {
+          if (banner) banner.classList.add('hidden');
+          this.toast('Re-categorization failed: ' + (err && err.message ? err.message : String(err)));
         }
-
-        if (touchedIds.size) {
-          const modified = this.state.activities.filter(a => touchedIds.has(a.id));
-          await Storage.putMany('activities', modified);
-        }
-
-        const savedY = window.scrollY;
-        if (this.state.activeView === 'library') this.renderLibrary();
-        else if (this.state.activeView === 'files') this.renderFilesView();
-        else if (this.state.activeView === 'points') this.renderPointsView();
-        else if (this.state.activeView === 'segments') this.renderSegmentsView();
-        else if (this.state.activeView === 'years') this.renderYearsView();
-        else if (this.state.activeView === 'activity') this.renderActivityDetail();
-        requestAnimationFrame(() => window.scrollTo(0, savedY));
-
-        this.toast(`Scanned ${inspected} files (${filesWithCat} had in-file categories) · updated ${changed} activit${changed === 1 ? 'y' : 'ies'}${skippedManual ? ` (${skippedManual} manual kept)` : ''}`);
       },
 
       async loadDemoData() {
