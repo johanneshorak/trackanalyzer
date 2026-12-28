@@ -2668,6 +2668,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 </select>
                 <button class="btn btn-sm" id="library-bulk-apply-type">Apply Category</button>
                 <button class="btn btn-sm btn-primary" id="library-bulk-edit-btn">Bulk Edit Titles &amp; Type…</button>
+                <button class="btn btn-sm btn-danger" id="library-bulk-delete-btn">Delete Selected</button>
               </div>
               <button class="btn btn-sm btn-ghost" id="library-bulk-clear">Clear Selection</button>
             </div>
@@ -6594,8 +6595,18 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
       getDuplicateAnalysis() {
         const groupsMap = new Map();
+        const byActId = new Map();
         for (const act of this.state.activities) {
           const key = Analytics.contentKey(act);
+          if (act._notDuplicate) {
+            byActId.set(act.id, {
+              key, groupNum: 0, groupSize: 1,
+              isDup: false, isKeep: true, isExtra: false,
+              isMaybeDup: false, maybeGroupNum: 0, maybeGroupSize: 1, maybeDeltaSec: 0,
+              notDuplicate: true
+            });
+            continue;
+          }
           if (!groupsMap.has(key)) groupsMap.set(key, []);
           groupsMap.get(key).push(act);
         }
@@ -6610,7 +6621,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return s;
         };
 
-        const byActId = new Map();
         let dupGroupCount = 0;
         let extraCount = 0;
         const extraIds = [];
@@ -6626,14 +6636,16 @@ svg.leaflet-image-layer.leaflet-interactive path {
               byActId.set(act.id, {
                 key, groupNum: dupGroupCount, groupSize: list.length,
                 isDup: true, isKeep, isExtra: !isKeep,
-                isMaybeDup: false, maybeGroupNum: 0, maybeGroupSize: 1, maybeDeltaSec: 0
+                isMaybeDup: false, maybeGroupNum: 0, maybeGroupSize: 1, maybeDeltaSec: 0,
+                notDuplicate: false
               });
             }
           } else {
             byActId.set(list[0].id, {
               key, groupNum: 0, groupSize: 1,
               isDup: false, isKeep: true, isExtra: false,
-              isMaybeDup: false, maybeGroupNum: 0, maybeGroupSize: 1, maybeDeltaSec: 0
+              isMaybeDup: false, maybeGroupNum: 0, maybeGroupSize: 1, maybeDeltaSec: 0,
+              notDuplicate: false
             });
           }
         }
@@ -6641,7 +6653,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         // Second check: Possible duplicates whose startTime is within 10 minutes (600,000 ms)
         const TEN_MIN_MS = 10 * 60 * 1000;
         const withTime = this.state.activities
-          .filter(a => Number.isFinite(a.startTime) && a.startTime > 0)
+          .filter(a => !a._notDuplicate && Number.isFinite(a.startTime) && a.startTime > 0)
           .sort((a, b) => a.startTime - b.startTime);
 
         let maybeGroupCount = 0;
@@ -6914,6 +6926,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               </select>
               <button type="button" class="btn btn-sm" id="${prefix}-bulk-apply-type">Apply Category</button>
               <button type="button" class="btn btn-sm btn-primary" id="${prefix}-bulk-edit-btn">Bulk Edit Titles &amp; Type…</button>
+              <button type="button" class="btn btn-sm btn-danger" id="${prefix}-bulk-delete-btn">Delete Selected</button>
             </div>
             <button type="button" class="btn btn-sm btn-ghost" id="${prefix}-bulk-clear">Clear Selection</button>
           </div>
@@ -7002,6 +7015,41 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.toast(`Updated category to ${CATEGORY_META[newType].label} for ${targets.length} activit${targets.length === 1 ? 'y' : 'ies'}`);
       },
 
+      async confirmAndBulkDelete(actIds) {
+        const idSet = new Set(actIds);
+        const targets = this.state.activities.filter(a => idSet.has(a.id));
+        if (!targets.length) {
+          this.toast('Select at least one activity first.');
+          return false;
+        }
+        const ok = confirm(
+          `Delete ${targets.length} selected activit${targets.length === 1 ? 'y' : 'ies'} from your library cache?\n\nYour original .fit / .gpx files on disk will NOT be modified.`
+        );
+        if (!ok) return false;
+
+        const targetIds = targets.map(a => a.id);
+        await this.recordDeletedActivities(targets);
+        this.state.activities = this.state.activities.filter(a => !idSet.has(a.id));
+        for (const id of targetIds) {
+          this.state.bulkSelectedIds.delete(id);
+          this.state.filesSelectedIds.delete(id);
+        }
+        await Storage.deleteMany('activities', targetIds);
+        this.updateBadges();
+
+        const savedY = window.scrollY;
+        if (this.state.activeView === 'library') this.renderLibrary();
+        else if (this.state.activeView === 'points') this.renderPointsView();
+        else if (this.state.activeView === 'segments') this.renderSegmentsView();
+        else if (this.state.activeView === 'files') this.renderFilesView();
+        else if (this.state.activeView === 'years') this.renderYearsView();
+        if (this.maps.explorer) this.refreshExplorerLayers(false);
+        requestAnimationFrame(() => window.scrollTo(0, savedY));
+
+        this.toast(`Deleted ${targets.length} activit${targets.length === 1 ? 'y' : 'ies'} from library`);
+        return true;
+      },
+
       openBulkEditModal(actIds) {
         const idSet = new Set(actIds);
         const targets = this.state.activities.filter(a => idSet.has(a.id));
@@ -7066,6 +7114,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         `;
 
         const footerHtml = `
+          <button class="btn btn-danger" id="be-delete" style="margin-right:auto;">Delete Selected (${targets.length})</button>
           <button class="btn" id="be-cancel">Cancel</button>
           <button class="btn btn-primary" id="be-apply">Apply to ${targets.length} Activit${targets.length === 1 ? 'y' : 'ies'}</button>
         `;
@@ -7155,6 +7204,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
         icCheck.onchange = updatePreview;
         updatePreview();
 
+        document.getElementById('be-delete').onclick = async () => {
+          const deleted = await this.confirmAndBulkDelete(targets.map(a => a.id));
+          if (deleted) this.closeModal();
+        };
         document.getElementById('be-cancel').onclick = () => this.closeModal();
         document.getElementById('be-apply').onclick = async () => {
           const newCat = catEl.value;
@@ -8814,6 +8867,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (ptBulkEdit) {
           ptBulkEdit.onclick = () => this.openBulkEditModal(this.state.bulkSelectedIds);
         }
+        const ptBulkDel = document.getElementById('points-bulk-delete-btn');
+        if (ptBulkDel) {
+          ptBulkDel.onclick = () => this.confirmAndBulkDelete(this.state.bulkSelectedIds);
+        }
         const ptBulkClear = document.getElementById('points-bulk-clear');
         if (ptBulkClear) {
           ptBulkClear.onclick = () => {
@@ -9071,6 +9128,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (segBulkEdit) {
           segBulkEdit.onclick = () => this.openBulkEditModal(this.state.bulkSelectedIds);
         }
+        const segBulkDel = document.getElementById('segments-bulk-delete-btn');
+        if (segBulkDel) {
+          segBulkDel.onclick = () => this.confirmAndBulkDelete(this.state.bulkSelectedIds);
+        }
         const segBulkClear = document.getElementById('segments-bulk-clear');
         if (segBulkClear) {
           segBulkClear.onclick = () => {
@@ -9310,8 +9371,16 @@ svg.leaflet-image-layer.leaflet-interactive path {
             const deltaTxt = info.maybeDeltaSec > 0 ? ` (+${Utils.formatDuration(info.maybeDeltaSec)})` : '';
             pills.push(`<span class="status-pill status-maybe" title="Starts within 10 minutes of another track (cluster #${info.maybeGroupNum}, ${info.maybeGroupSize} tracks)${deltaTxt}">Possible #${info.maybeGroupNum} · ±10m${deltaTxt}</span>`);
           }
+          if (act._notDuplicate) {
+            pills.push('<span class="status-pill status-unique" title="Flagged as not a duplicate (excluded from duplicate lists)">Not Duplicate</span>');
+          }
           const statusHtml = pills.length ? `<div style="display:flex; flex-direction:column; gap:3px; align-items:flex-start;">${pills.join('')}</div>` : '<span class="status-pill status-unique">Unique</span>';
           const sizeStr = act.fileSize != null ? (act.fileSize >= 1048576 ? (act.fileSize / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(act.fileSize / 1024)) + ' KB') : '—';
+          const dupActionBtn = (info.isDup || info.isMaybeDup)
+            ? `<button class="btn btn-sm" data-not-dup-id="${Utils.escapeHtml(act.id)}" title="Flag as not a duplicate so it no longer appears in duplicate lists">No Duplicate</button>`
+            : (act._notDuplicate
+              ? `<button class="btn btn-sm btn-ghost" data-undo-not-dup-id="${Utils.escapeHtml(act.id)}" title="Re-enable duplicate detection for this activity">Undo</button>`
+              : '');
           return `
             <tr class="${rowCls}" data-file-row="${Utils.escapeHtml(act.id)}" data-full-title="${Utils.escapeHtml(act.title)}" style="cursor:default;">
               <td><input type="checkbox" class="file-row-check" data-check-id="${Utils.escapeHtml(act.id)}" ${checked} aria-label="Select ${Utils.escapeHtml(act.fileName)}" /></td>
@@ -9331,8 +9400,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
               <td class="mono">${Utils.formatDateTime(act.startTime)}</td>
               <td class="num mono">${Utils.formatDistance(act.distance)}</td>
               <td class="num mono">${act.track && act.track.lat ? act.track.lat.length.toLocaleString() : '—'}</td>
-              <td style="text-align:right;">
-                <button class="btn btn-sm btn-danger" data-del-file-id="${act.id}" title="Remove this file from library">Remove</button>
+              <td style="text-align:right; white-space:nowrap;">
+                <div style="display:inline-flex; gap:5px; align-items:center; justify-content:flex-end;">
+                  ${dupActionBtn}
+                  <button class="btn btn-sm btn-danger" data-del-file-id="${Utils.escapeHtml(act.id)}" title="Remove this file from library">Remove</button>
+                </div>
               </td>
             </tr>
           `;
@@ -10347,6 +10419,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           };
           if (Number.isFinite(a._titleUpdatedAt)) rec.titleUpdatedAt = a._titleUpdatedAt;
           if (Number.isFinite(a._typeUpdatedAt)) rec.typeUpdatedAt = a._typeUpdatedAt;
+          if (a._notDuplicate) rec.notDuplicate = true;
           if (a._repairedEle || a._origEleBackup) {
             rec.repairedEle = Array.from(a.track.ele, v => Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
           }
@@ -10424,6 +10497,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
             else if (stateExportTs > 0) act._typeUpdatedAt = stateExportTs;
             changed = true;
           }
+        }
+        if (edit.notDuplicate && !act._notDuplicate) {
+          act._notDuplicate = true;
+          changed = true;
         }
         if (Array.isArray(edit.repairedEle) && act.track && act.track.ele && edit.repairedEle.length === act.track.ele.length) {
           if (!(preserveLocal && act._repairedEle)) {
@@ -11467,6 +11544,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         document.getElementById('library-bulk-edit-btn').onclick = () => {
           this.openBulkEditModal(this.state.bulkSelectedIds);
         };
+        document.getElementById('library-bulk-delete-btn').onclick = () => {
+          this.confirmAndBulkDelete(this.state.bulkSelectedIds);
+        };
         document.getElementById('library-bulk-clear').onclick = () => {
           const visibleIds = Array.from(document.querySelectorAll('#library-tbody .act-row-check')).map(x => x.dataset.actSelectId);
           this.state.bulkSelectedIds.clear();
@@ -12039,6 +12119,35 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (openLink) {
             e.preventDefault();
             this.openActivity(openLink.dataset.openFileAct);
+            return;
+          }
+          const notDupBtn = e.target.closest('button[data-not-dup-id]');
+          if (notDupBtn) {
+            const id = notDupBtn.dataset.notDupId;
+            const act = this.state.activities.find(a => a.id === id);
+            if (!act) return;
+            act._notDuplicate = true;
+            this.state.filesSelectedIds.delete(id);
+            await Storage.put('activities', act);
+            const savedY = window.scrollY;
+            this.updateBadges();
+            this.renderFilesView();
+            requestAnimationFrame(() => window.scrollTo(0, savedY));
+            this.toast(`Flagged "${act.title}" as not a duplicate`);
+            return;
+          }
+          const undoNotDupBtn = e.target.closest('button[data-undo-not-dup-id]');
+          if (undoNotDupBtn) {
+            const id = undoNotDupBtn.dataset.undoNotDupId;
+            const act = this.state.activities.find(a => a.id === id);
+            if (!act) return;
+            delete act._notDuplicate;
+            await Storage.put('activities', act);
+            const savedY = window.scrollY;
+            this.updateBadges();
+            this.renderFilesView();
+            requestAnimationFrame(() => window.scrollTo(0, savedY));
+            this.toast(`Re-enabled duplicate detection for "${act.title}"`);
             return;
           }
           const delBtn = e.target.closest('button[data-del-file-id]');
