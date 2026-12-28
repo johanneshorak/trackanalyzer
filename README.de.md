@@ -35,11 +35,11 @@
 - **Lokaler Ordner- & Unterordner-Import (mit inkrementeller Synchronisierung & Verschiebe-Erkennung)**
   - Importiert `.fit`-, `.gpx`-, `.fit.gz`- und `.gpx.gz`-Dateien rekursiv aus einem Ordner samt aller Unterordner per Ordnerauswahl, Einzeldatei-Auswahl oder Drag-and-Drop.
   - Integrierter Pure-JS **FIT-Binärparser** (unterstützt normale Records, komprimierte Zeitstempel, Developer-Felder, Runden/Laps, Sessions und Schrittfrequenz-Normalisierung) sowie **GPX-XML-Parser** (inkl. Herzfrequenz- und Tritt-/Schrittfrequenz-Erweiterungen).
-  - **Sync Folder** mit schnellem Pre-Parse-Überspringen (`relativePath` + `fileSize`), dauerhafter Ordnerverknüpfung (File System Access API, sofern unterstützt) und **automatischer Pfadaktualisierung bei verschobenen Dateien**, sodass das Umsortieren von Unterordnern keine Duplikate erzeugt.
+  - **Sync Folder** mit schnellem Pre-Parse-Überspringen (`relativePath` + `fileSize`), dauerhafter Ordnerverknüpfung (File System Access API, sofern unterstützt), **automatischer Pfadaktualisierung bei verschobenen Dateien** sowie einem detaillierten **Sync- / Import-Bericht** nach **Sync Folder** und **+ Files**.
 
 - **Automatische Kategorisierung & Bibliotheksfilter**
   - Klassifiziert Aktivitäten automatisch in **Run** (Laufen), **Trailrun**, **Hike** (Wandern), **Mountaineering** (Bergsteigen), **Mountainbiking**, **Cycling** (Radfahren), **Skiing** (Skifahren) und **Other** (Sonstiges) — mit kontrastreichen Kategoriefarben und manueller Änderungsmöglichkeit pro Aktivität.
-  - Filterbar nach **Aktivitätstyp**, **Titel / Dateipfad**, **Distanz**, **Durchschnittspace**, **Durchschnittsgeschwindigkeit**, **Startdatum & -uhrzeit** sowie **Enddatum & -uhrzeit**; dazu sortierbare Spalten, aggregierte KPI-Karten, ein gestapeltes Monats-Distanzdiagramm und Erhalt der vertikalen Scrollposition bei Rückkehr aus der Detailansicht.
+  - Filterbar nach **Aktivitätstyp** (Linksklick zum Einschließen, **Rechtsklick zum Ausschließen** einzelner Kategorien), **Titel / Dateipfad**, **Distanz**, **Durchschnittspace**, **Durchschnittsgeschwindigkeit**, **Startdatum & -uhrzeit** sowie **Enddatum & -uhrzeit**; dazu sortierbare Spalten, aggregierte KPI-Karten, ein gestapeltes Monats-Distanzdiagramm mit **interaktiven Hover-Tooltips** und Erhalt der vertikalen Scrollposition bei Rückkehr aus der Detailansicht.
 
 - **Aktivitäten-Detailansicht (Karten, Diagramme & Telemetrie)**
   - Umschaltbar zwischen **Map + Graphs** (geteilte Ansicht), **Map Only** und **Graphs Only**.

@@ -35,11 +35,11 @@
 - **Local Folder & Subfolder Import (with Incremental Sync & Move Tracking)**
   - Recursively imports `.fit`, `.gpx`, `.fit.gz`, and `.gpx.gz` files from a folder and all nested subfolders via folder picker, individual file selection, or drag-and-drop.
   - Built-in pure-JS **FIT binary parser** (supports normal records, compressed timestamps, developer data fields, laps, sessions, and foot-sport cadence normalization) and **GPX XML parser** (including heart rate and cadence extensions).
-  - **Sync Folder** with fast pre-parse skipping (`relativePath` + `fileSize`), persistent directory linking (File System Access API where supported), and **automatic moved-file path updates** so reorganizing subfolders updates cached paths without re-importing duplicates.
+  - **Sync Folder** with fast pre-parse skipping (`relativePath` + `fileSize`), persistent directory linking (File System Access API where supported), **automatic moved-file path updates** so reorganizing subfolders updates cached paths without re-importing duplicates, and a detailed **Sync / Import Report** modal after **Sync Folder** and **+ Files**.
 
 - **Automatic Categorization & Library Filtering**
   - Automatically classifies activities into **Run**, **Trailrun**, **Hike**, **Mountaineering**, **Mountainbiking**, **Cycling**, **Skiing**, and **Other** with high-contrast category colors and manual override per activity.
-  - Filterable by **activity type**, **title / file path**, **distance**, **average pace**, **average speed**, **start date & time of day**, and **end date & time of day**, plus sortable columns, aggregate KPI cards, a stacked monthly distance bar chart, and preserved vertical scroll position when returning from an activity detail view.
+  - Filterable by **activity type** (left-click to include, **right-click to exclude** categories), **title / file path**, **distance**, **average pace**, **average speed**, **start date & time of day**, and **end date & time of day**, plus sortable columns, aggregate KPI cards, a stacked monthly distance bar chart with **interactive hover tooltips**, and preserved vertical scroll position when returning from an activity detail view.
 
 - **Activity Detail Viewer (Maps, Graphs & Telemetry)**
   - Switch between **Map + Graphs** (split view), **Map Only**, and **Graphs Only**.

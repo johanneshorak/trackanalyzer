@@ -1321,6 +1321,19 @@ svg.leaflet-image-layer.leaflet-interactive path {
       color: var(--bg-surface);
     }
 
+    .type-chip.excluded {
+      background: rgba(217, 79, 48, 0.1);
+      border-color: var(--danger);
+      border-style: dashed;
+      color: var(--danger);
+      text-decoration: line-through;
+      opacity: 0.88;
+    }
+
+    .type-chip.excluded .cat-dot {
+      opacity: 0.4;
+    }
+
     .search-box {
       position: relative;
       flex: 1;
@@ -2533,15 +2546,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
           <div class="panel filter-panel">
             <div class="filter-top-row">
               <div class="type-chips" id="filter-type-chips">
-                <button class="type-chip active" data-type="all">All</button>
-                <button class="type-chip" data-type="run"><span class="cat-dot" style="background:var(--cat-run)"></span>Run</button>
-                <button class="type-chip" data-type="trailrun"><span class="cat-dot" style="background:var(--cat-trailrun)"></span>Trailrun</button>
-                <button class="type-chip" data-type="hike"><span class="cat-dot" style="background:var(--cat-hike)"></span>Hike</button>
-                <button class="type-chip" data-type="mountaineering"><span class="cat-dot" style="background:var(--cat-mountaineering)"></span>Mountaineering</button>
-                <button class="type-chip" data-type="mountainbiking"><span class="cat-dot" style="background:var(--cat-mountainbiking)"></span>Mountainbiking</button>
-                <button class="type-chip" data-type="cycling"><span class="cat-dot" style="background:var(--cat-cycling)"></span>Cycling</button>
-                <button class="type-chip" data-type="skiing"><span class="cat-dot" style="background:var(--cat-skiing)"></span>Skiing</button>
-                <button class="type-chip" data-type="other"><span class="cat-dot" style="background:var(--cat-other)"></span>Other</button>
+                <button class="type-chip active" data-type="all" title="Show all categories">All</button>
+                <button class="type-chip" data-type="run" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-run)"></span>Run</button>
+                <button class="type-chip" data-type="trailrun" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-trailrun)"></span>Trailrun</button>
+                <button class="type-chip" data-type="hike" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-hike)"></span>Hike</button>
+                <button class="type-chip" data-type="mountaineering" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-mountaineering)"></span>Mountaineering</button>
+                <button class="type-chip" data-type="mountainbiking" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-mountainbiking)"></span>Mountainbiking</button>
+                <button class="type-chip" data-type="cycling" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-cycling)"></span>Cycling</button>
+                <button class="type-chip" data-type="skiing" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-skiing)"></span>Skiing</button>
+                <button class="type-chip" data-type="other" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-other)"></span>Other</button>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex:1; justify-content:flex-end; flex-wrap:wrap;">
                 <div class="search-box">
@@ -2624,6 +2637,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             </div>
             <div id="volume-chart-wrap" style="height:135px; position:relative;">
               <canvas id="volume-canvas" style="width:100%; height:100%; display:block;"></canvas>
+              <div class="chart-tooltip" id="volume-chart-tooltip"></div>
             </div>
           </div>
 
@@ -2971,15 +2985,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
         <div class="panel filter-panel">
           <div class="filter-top-row" style="margin-bottom:10px;">
             <div class="type-chips" id="years-type-chips">
-              <button class="type-chip active" data-ytype="all">All</button>
-              <button class="type-chip" data-ytype="run"><span class="cat-dot" style="background:var(--cat-run)"></span>Run</button>
-              <button class="type-chip" data-ytype="trailrun"><span class="cat-dot" style="background:var(--cat-trailrun)"></span>Trailrun</button>
-              <button class="type-chip" data-ytype="hike"><span class="cat-dot" style="background:var(--cat-hike)"></span>Hike</button>
-              <button class="type-chip" data-ytype="mountaineering"><span class="cat-dot" style="background:var(--cat-mountaineering)"></span>Mountaineering</button>
-              <button class="type-chip" data-ytype="mountainbiking"><span class="cat-dot" style="background:var(--cat-mountainbiking)"></span>Mountainbiking</button>
-              <button class="type-chip" data-ytype="cycling"><span class="cat-dot" style="background:var(--cat-cycling)"></span>Cycling</button>
-              <button class="type-chip" data-ytype="skiing"><span class="cat-dot" style="background:var(--cat-skiing)"></span>Skiing</button>
-              <button class="type-chip" data-ytype="other"><span class="cat-dot" style="background:var(--cat-other)"></span>Other</button>
+              <button class="type-chip active" data-ytype="all" title="Show all categories">All</button>
+              <button class="type-chip" data-ytype="run" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-run)"></span>Run</button>
+              <button class="type-chip" data-ytype="trailrun" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-trailrun)"></span>Trailrun</button>
+              <button class="type-chip" data-ytype="hike" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-hike)"></span>Hike</button>
+              <button class="type-chip" data-ytype="mountaineering" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-mountaineering)"></span>Mountaineering</button>
+              <button class="type-chip" data-ytype="mountainbiking" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-mountainbiking)"></span>Mountainbiking</button>
+              <button class="type-chip" data-ytype="cycling" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-cycling)"></span>Cycling</button>
+              <button class="type-chip" data-ytype="skiing" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-skiing)"></span>Skiing</button>
+              <button class="type-chip" data-ytype="other" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:var(--cat-other)"></span>Other</button>
             </div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <div class="segmented-control" id="years-metric-toggle">
@@ -4693,20 +4707,29 @@ svg.leaflet-image-layer.leaflet-interactive path {
         };
       },
 
-      drawVolumeChart(canvas, activities) {
+      drawVolumeChart(canvas, activities, hoverIdx = -1) {
         const { ctx, w, h } = this.setupCanvas(canvas);
         const tc = this.getThemeColors();
         ctx.clearRect(0, 0, w, h);
 
-        if (!activities.length) return;
+        if (!activities.length) return null;
+        const cats = ['run', 'trailrun', 'hike', 'mountaineering', 'mountainbiking', 'cycling', 'skiing', 'other'];
         const buckets = new Map();
         for (const a of activities) {
           const ym = Utils.formatLocalDate(a.startTime).slice(0, 7);
-          if (!buckets.has(ym)) buckets.set(ym, { ym, run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0, other: 0, total: 0 });
+          if (!buckets.has(ym)) {
+            const b = { ym, total: 0, count: 0, elevGain: 0, counts: {} };
+            for (const c of cats) { b[c] = 0; b.counts[c] = 0; }
+            buckets.set(ym, b);
+          }
           const b = buckets.get(ym);
           const km = a.distance / 1000;
-          b[a.type] = (b[a.type] || 0) + km;
+          const catKey = Object.prototype.hasOwnProperty.call(CATEGORY_META, a.type) ? a.type : 'other';
+          b[catKey] = (b[catKey] || 0) + km;
+          b.counts[catKey] = (b.counts[catKey] || 0) + 1;
           b.total += km;
+          b.count += 1;
+          b.elevGain += (a.elevGain || 0);
         }
         const months = Array.from(buckets.values()).sort((a, b) => a.ym.localeCompare(b.ym)).slice(-18);
         const maxVal = Math.max(1, ...months.map(m => m.total));
@@ -4729,7 +4752,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         const slotW = plotW / Math.max(1, months.length);
         const barW = Math.min(34, Math.max(8, slotW * 0.62));
-        const cats = ['run', 'trailrun', 'hike', 'mountaineering', 'mountainbiking', 'cycling', 'skiing', 'other'];
+
+        // Subtle hover highlight column
+        if (hoverIdx >= 0 && hoverIdx < months.length) {
+          const hx = padL + hoverIdx * slotW;
+          ctx.fillStyle = document.documentElement.getAttribute('data-theme') === 'dark'
+            ? 'rgba(255, 255, 255, 0.06)'
+            : 'rgba(29, 91, 76, 0.08)';
+          ctx.fillRect(hx + 1, padT, Math.max(2, slotW - 2), plotH);
+        }
 
         months.forEach((m, idx) => {
           const x = padL + idx * slotW + (slotW - barW) / 2;
@@ -4742,12 +4773,16 @@ svg.leaflet-image-layer.leaflet-interactive path {
             curY -= segH;
           }
           // Label
-          ctx.fillStyle = tc.muted;
+          const isHovered = idx === hoverIdx;
+          ctx.fillStyle = isHovered ? tc.accent : tc.muted;
+          ctx.font = isHovered ? '600 10.5px "JetBrains Mono", monospace' : '10.5px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
-          if (months.length <= 12 || idx % 2 === 0) {
+          if (isHovered || months.length <= 12 || idx % 2 === 0) {
             ctx.fillText(m.ym.slice(2), x + barW / 2, h - 7);
           }
         });
+
+        return { months, cats, padL, padR, padT, padB, plotW, plotH, slotW, barW, w, h };
       },
 
       drawActivityChart(canvas, act, opts) {
@@ -6371,6 +6406,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         sort: { field: 'startTime', dir: 'desc' },
         filters: {
           types: new Set(['all']),
+          excludedTypes: new Set(),
           search: '',
           distMin: null, distMax: null,
           paceMin: null, paceMax: null,
@@ -6401,13 +6437,19 @@ svg.leaflet-image-layer.leaflet-interactive path {
         filesSearch: '',
         filesSelectedIds: new Set(),
         yearsTypes: new Set(['all']),
+        yearsExcludedTypes: new Set(),
         yearsMetric: 'distance',
         yearsSelected: null,
         yearsYtd: false,
         yearsCumMeta: null,
         yearsLastData: null,
         pointsFilterTypes: new Set(['all']),
+        pointsExcludedTypes: new Set(),
         segmentsFilterTypes: new Set(['all']),
+        segmentsExcludedTypes: new Set(),
+        volumeChartMeta: null,
+        volumeChartActs: [],
+        volumeChartHoverIdx: -1,
         libraryScrollY: 0,
         pointsScrollY: 0,
         pointsListScrollTop: 0,
@@ -6818,6 +6860,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             if (act.type === key) return;
             act.type = key;
             act._editedType = true;
+            act._typeUpdatedAt = Date.now();
             await Storage.put('activities', act);
             const savedY = window.scrollY;
             if (this.state.activeView === 'library') this.renderLibrary();
@@ -6947,6 +6990,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         targets.forEach(a => {
           a.type = newType;
           a._editedType = true;
+          a._typeUpdatedAt = Date.now();
         });
         await Storage.putMany('activities', targets);
         const savedY = window.scrollY;
@@ -7126,6 +7170,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             if (newCat && Object.prototype.hasOwnProperty.call(CATEGORY_META, newCat) && a.type !== newCat) {
               a.type = newCat;
               a._editedType = true;
+              a._typeUpdatedAt = Date.now();
               dirty = true;
             }
             if (mode !== 'none') {
@@ -7133,6 +7178,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               if (nt && nt !== a.title) {
                 a.title = nt;
                 a._editedTitle = true;
+                a._titleUpdatedAt = Date.now();
                 dirty = true;
               }
             }
@@ -7177,7 +7223,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         return entries;
       },
 
-      async pickAndImportFolder() {
+      async pickAndImportFolder(source = 'folder') {
         if (typeof window.showDirectoryPicker === 'function') {
           try {
             const handle = await window.showDirectoryPicker({ mode: 'read' });
@@ -7185,13 +7231,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
             this.updateSyncButtonLabel(handle.name);
             this.toast(`Scanning "${handle.name}"…`);
             const entries = await this.walkDirectoryHandle(handle, handle.name);
-            await this.handleFileList(entries);
+            await this.handleFileList(entries, { source, label: handle.name });
             return;
           } catch (err) {
             if (err && err.name === 'AbortError') return;
             // Fallback to webkitdirectory (e.g. if file:// origin restricts showDirectoryPicker)
           }
         }
+        this._pendingFolderSource = source;
         document.getElementById('input-folder').click();
       },
 
@@ -7205,7 +7252,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               if (perm === 'granted') {
                 this.toast(`Checking "${handle.name}" for new files…`);
                 const entries = await this.walkDirectoryHandle(handle, handle.name);
-                await this.handleFileList(entries);
+                await this.handleFileList(entries, { source: 'sync', label: handle.name });
                 return;
               }
             }
@@ -7214,7 +7261,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
         }
         // Fallback: open folder picker (incremental pre-parse skip still ignores all existing files!)
-        await this.pickAndImportFolder();
+        await this.pickAndImportFolder('sync');
       },
 
       updateSyncButtonLabel(folderName) {
@@ -7225,8 +7272,158 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
       },
 
-      async handleFileList(fileEntries) {
+      showImportReport({
+        source = 'sync',
+        label = '',
+        scannedCount = 0,
+        addedList = [],
+        movedList = [],
+        skippedDup = 0,
+        skippedDeletedList = [],
+        failedList = [],
+        restoredEdits = 0,
+        loadedStateName = '',
+        cancelled = false
+      }) {
+        const title = source === 'files'
+          ? 'File Import Report'
+          : (source === 'sync'
+              ? (label ? `Folder Sync Report — ${label}` : 'Folder Sync Report')
+              : (label ? `Folder Import Report — ${label}` : 'Folder Import Report'));
+
+        const summaryParts = [];
+        summaryParts.push(`${scannedCount} file${scannedCount === 1 ? '' : 's'} scanned`);
+        summaryParts.push(`${addedList.length} imported`);
+        if (movedList.length) summaryParts.push(`${movedList.length} moved`);
+        if (skippedDup) summaryParts.push(`${skippedDup} already imported`);
+        if (skippedDeletedList.length) summaryParts.push(`${skippedDeletedList.length} deleted skipped`);
+        if (restoredEdits) summaryParts.push(`${restoredEdits} edit${restoredEdits === 1 ? '' : 's'} restored`);
+        if (loadedStateName) summaryParts.push(`state: ${loadedStateName}`);
+        if (failedList.length) summaryParts.push(`${failedList.length} failed`);
+        if (cancelled) summaryParts.push('cancelled early');
+
+        const sections = [];
+
+        if (addedList.length) {
+          const maxAdded = 50;
+          const rows = addedList.slice(0, maxAdded).map(item => `
+            <div class="bulk-preview-row">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                  ${Utils.catBadgeHtml(item.type)}
+                  <strong style="font-size:12.5px; word-break:break-word;">${Utils.escapeHtml(item.title)}</strong>
+                </div>
+                <span class="mono" style="font-size:11px; color:var(--text-muted);">${Utils.formatDateTime(item.startTime)} · ${Utils.formatDistance(item.distance)}</span>
+              </div>
+              <div class="mono" style="font-size:11px; color:var(--text-muted); word-break:break-all;">${Utils.escapeHtml(item.relativePath || item.fileName)}</div>
+            </div>
+          `).join('');
+          const more = addedList.length > maxAdded
+            ? `<div style="font-size:11.5px; color:var(--text-muted); padding:4px 2px;">…and ${addedList.length - maxAdded} more imported activities.</div>`
+            : '';
+          sections.push(`
+            <div>
+              <div style="font-size:11.5px; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px;">
+                New Activities Imported (${addedList.length})
+              </div>
+              <div class="bulk-preview-list" style="max-height:220px;">${rows}${more}</div>
+            </div>
+          `);
+        }
+
+        if (movedList.length) {
+          const maxMoved = 20;
+          const rows = movedList.slice(0, maxMoved).map(m => `
+            <div class="bulk-preview-row">
+              <strong style="font-size:12px; word-break:break-word;">${Utils.escapeHtml(m.title)}</strong>
+              <div class="mono" style="font-size:11px; color:var(--text-muted); word-break:break-all;">${Utils.escapeHtml(m.oldPath)} → ${Utils.escapeHtml(m.newPath)}</div>
+            </div>
+          `).join('');
+          const more = movedList.length > maxMoved
+            ? `<div style="font-size:11.5px; color:var(--text-muted); padding:4px 2px;">…and ${movedList.length - maxMoved} more moved files.</div>`
+            : '';
+          sections.push(`
+            <div>
+              <div style="font-size:11.5px; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px;">
+                Moved File Paths Updated (${movedList.length})
+              </div>
+              <div class="bulk-preview-list" style="max-height:140px;">${rows}${more}</div>
+            </div>
+          `);
+        }
+
+        if (skippedDeletedList.length) {
+          const maxDel = 25;
+          const rows = skippedDeletedList.slice(0, maxDel).map(d => `
+            <div class="bulk-preview-row">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                <span class="mono" style="font-size:11.5px; word-break:break-all;">${Utils.escapeHtml(d.relativePath || d.fileName)}</span>
+                <span style="font-size:11px; color:var(--text-muted);">${Utils.escapeHtml(d.reason)}</span>
+              </div>
+            </div>
+          `).join('');
+          const more = skippedDeletedList.length > maxDel
+            ? `<div style="font-size:11.5px; color:var(--text-muted); padding:4px 2px;">…and ${skippedDeletedList.length - maxDel} more skipped files.</div>`
+            : '';
+          sections.push(`
+            <div>
+              <div style="font-size:11.5px; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px;">
+                Skipped Deleted / Excluded Files (${skippedDeletedList.length})
+              </div>
+              <div class="bulk-preview-list" style="max-height:140px;">${rows}${more}</div>
+            </div>
+          `);
+        }
+
+        if (failedList.length) {
+          const maxFail = 25;
+          const rows = failedList.slice(0, maxFail).map(f => `
+            <div class="bulk-preview-row">
+              <div class="mono" style="font-size:11.5px; color:var(--danger); word-break:break-all;">${Utils.escapeHtml(f.relativePath || f.fileName)}</div>
+              ${f.error ? `<div style="font-size:11px; color:var(--text-muted);">${Utils.escapeHtml(f.error)}</div>` : ''}
+            </div>
+          `).join('');
+          const more = failedList.length > maxFail
+            ? `<div style="font-size:11.5px; color:var(--text-muted); padding:4px 2px;">…and ${failedList.length - maxFail} more failed files.</div>`
+            : '';
+          sections.push(`
+            <div>
+              <div style="font-size:11.5px; font-weight:600; color:var(--danger); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:6px;">
+                Could Not Be Parsed (${failedList.length})
+              </div>
+              <div class="bulk-preview-list" style="max-height:140px;">${rows}${more}</div>
+            </div>
+          `);
+        }
+
+        if (!sections.length) {
+          const emptyMsg = scannedCount === 0
+            ? (loadedStateName ? `Loaded library state from ${loadedStateName}. No .fit or .gpx track files were found.` : 'No .fit or .gpx files were found in the selection.')
+            : 'Library is already up to date — no new activities were imported.';
+          sections.push(`<div style="color:var(--text-secondary); font-size:13px; padding:6px 2px;">${Utils.escapeHtml(emptyMsg)}</div>`);
+        }
+
+        this.showModal(
+          title,
+          `
+            <div class="mono" style="font-size:12px; color:var(--text-primary); background:var(--bg-subtle); padding:8px 10px; border-radius:var(--radius-sm); line-height:1.5;">
+              ${Utils.escapeHtml(summaryParts.join(' · '))}
+            </div>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              ${sections.join('')}
+            </div>
+          `,
+          `<button class="btn btn-primary" id="m-import-report-ok">Done</button>`
+        );
+        document.getElementById('m-import-report-ok').onclick = () => this.closeModal();
+      },
+
+      async handleFileList(fileEntries, opts = {}) {
         // fileEntries: array of { file, relativePath }
+        const source = opts.source || 'sync';
+        const label = opts.label || '';
+        const shouldShowReport = source === 'sync' || source === 'folder' || source === 'files';
+
         // Auto-load portable sidecar file (trackanalyzer.state.json) if present in the folder!
         const stateCandidates = fileEntries.filter(e => /^trackanalyzer\.state(\s*\(\d+\))?\.json$/i.test(e.file.name));
         stateCandidates.sort((a, b) => (b.file.lastModified || 0) - (a.file.lastModified || 0));
@@ -7248,9 +7445,16 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (!supported.length) {
           if (loadedStateFile) {
             this.renderLibrary();
-            this.toast(`Loaded library state from ${stateEntry.file.name}`);
+          }
+          if (shouldShowReport) {
+            this.showImportReport({
+              source,
+              label,
+              scannedCount: 0,
+              loadedStateName: loadedStateFile && stateEntry ? stateEntry.file.name : ''
+            });
           } else {
-            this.toast('No .fit or .gpx files found in selection.');
+            this.toast(loadedStateFile ? `Loaded library state from ${stateEntry.file.name}` : 'No .fit or .gpx files found in selection.');
           }
           return;
         }
@@ -7321,9 +7525,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         const toParse = [];
         const movedBatch = [];
+        const addedList = [];
+        const movedList = [];
+        const skippedDeletedList = [];
+        const failedList = [];
         let skippedDup = 0;
-        let skippedDeleted = 0;
-        let movedUpdated = 0;
 
         for (const entry of supported) {
           const rel = entry.relativePath || entry.file.name;
@@ -7339,13 +7545,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
           // 2. Instant move detection: file matches a kept activity whose old path is no longer present
           const movedAct = keptByNameSize.get(ns) || keptByNameNoSize.get(entry.file.name);
           if (movedAct && movedAct.relativePath !== rel && !scannedPaths.has(movedAct.relativePath)) {
+            const oldPath = movedAct.relativePath || movedAct.fileName;
             movedAct.relativePath = rel;
             movedAct.fileName = entry.file.name;
             movedAct.fileSize = entry.file.size;
             movedAct.lastModified = entry.file.lastModified;
             movedBatch.push(movedAct);
             knownPathSize.add(`${rel}|${entry.file.size}`);
-            movedUpdated++;
+            movedList.push({ title: movedAct.title, oldPath, newPath: rel });
             continue;
           }
 
@@ -7354,7 +7561,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const excludedByKept = keptPaths && !isEntryInKept(entry) &&
             stateExportTs > 0 && Number.isFinite(entry.file.lastModified) && entry.file.lastModified <= stateExportTs;
           if (inDeleted || excludedByKept) {
-            skippedDeleted++;
+            skippedDeletedList.push({
+              relativePath: rel,
+              fileName: entry.file.name,
+              reason: inDeleted ? 'previously deleted' : 'not in state file'
+            });
           } else {
             toParse.push(entry);
           }
@@ -7370,18 +7581,34 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
 
         if (!toParse.length) {
-          if (movedUpdated || loadedStateFile) {
+          if (movedList.length || loadedStateFile) {
             this.updateBadges();
             this.renderLibrary();
             if (this.state.activeView === 'activity') this.renderActivityDetail();
             if (this.state.activeView === 'files') this.renderFilesView();
             if (this.state.activeView === 'map') this.refreshExplorerLayers(false);
           }
-          const msgParts = movedUpdated ? [`Updated ${movedUpdated} moved file path${movedUpdated === 1 ? '' : 's'}`] : ['Library is up to date'];
-          if (loadedStateFile) msgParts.push('state file applied');
-          if (skippedDup) msgParts.push(`${skippedDup} existing skipped`);
-          if (skippedDeleted) msgParts.push(`${skippedDeleted} deleted skipped`);
-          this.toast(msgParts.join(' · '));
+          if (shouldShowReport) {
+            this.showImportReport({
+              source,
+              label,
+              scannedCount: supported.length,
+              addedList,
+              movedList,
+              skippedDup,
+              skippedDeletedList,
+              failedList,
+              restoredEdits: 0,
+              loadedStateName: loadedStateFile && stateEntry ? stateEntry.file.name : '',
+              cancelled: false
+            });
+          } else {
+            const msgParts = movedList.length ? [`Updated ${movedList.length} moved file path${movedList.length === 1 ? '' : 's'}`] : ['Library is up to date'];
+            if (loadedStateFile) msgParts.push('state file applied');
+            if (skippedDup) msgParts.push(`${skippedDup} existing skipped`);
+            if (skippedDeletedList.length) msgParts.push(`${skippedDeletedList.length} deleted skipped`);
+            this.toast(msgParts.join(' · '));
+          }
           return;
         }
 
@@ -7394,7 +7621,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         this.state.importCancelled = false;
         banner.classList.remove('hidden');
 
-        let added = 0, failed = 0, restoredEdits = 0;
+        let restoredEdits = 0;
         const batch = [];
 
         for (let i = 0; i < toParse.length; i++) {
@@ -7432,12 +7659,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
               const oldMissing = !scannedPaths.has(existing.relativePath);
               const sameFile = existing.fileName === file.name || (existing.fileSize != null && existing.fileSize === file.size) || oldMissing;
               if (sameFile && existing.relativePath !== newRel) {
+                const oldPath = existing.relativePath || existing.fileName;
                 existing.relativePath = newRel;
                 existing.fileName = file.name;
                 existing.fileSize = file.size;
                 existing.lastModified = file.lastModified;
                 batch.push(existing);
-                movedUpdated++;
+                movedList.push({ title: existing.title, oldPath, newPath: newRel });
               } else {
                 skippedDup++;
               }
@@ -7450,10 +7678,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
               existingByKey.set(cKey, act);
               batch.push(act);
               this.state.activities.push(act);
-              added++;
+              addedList.push({
+                id: act.id,
+                title: act.title,
+                type: act.type,
+                startTime: act.startTime,
+                distance: act.distance,
+                relativePath: act.relativePath,
+                fileName: act.fileName
+              });
             }
           } catch (err) {
-            failed++;
+            failedList.push({
+              relativePath: relativePath || file.name,
+              fileName: file.name,
+              error: err && err.message ? err.message : 'Parse error'
+            });
             console.warn('Failed to parse', file.name, err);
           }
 
@@ -7473,14 +7713,30 @@ svg.leaflet-image-layer.leaflet-interactive path {
         if (this.state.activeView === 'map') this.refreshExplorerLayers(false);
         if (this.state.activeView === 'files') this.renderFilesView();
 
-        const parts = [`Imported ${added} new activit${added === 1 ? 'y' : 'ies'}`];
-        if (movedUpdated) parts.push(`${movedUpdated} moved path${movedUpdated === 1 ? '' : 's'} updated`);
-        if (loadedStateFile) parts.push('state file applied');
-        if (restoredEdits) parts.push(`${restoredEdits} edit${restoredEdits === 1 ? '' : 's'} restored`);
-        if (skippedDup) parts.push(`${skippedDup} already imported skipped`);
-        if (skippedDeleted) parts.push(`${skippedDeleted} deleted skipped`);
-        if (failed) parts.push(`${failed} could not be parsed`);
-        this.toast(parts.join(' · '));
+        if (shouldShowReport) {
+          this.showImportReport({
+            source,
+            label,
+            scannedCount: supported.length,
+            addedList,
+            movedList,
+            skippedDup,
+            skippedDeletedList,
+            failedList,
+            restoredEdits,
+            loadedStateName: loadedStateFile && stateEntry ? stateEntry.file.name : '',
+            cancelled: this.state.importCancelled
+          });
+        } else {
+          const parts = [`Imported ${addedList.length} new activit${addedList.length === 1 ? 'y' : 'ies'}`];
+          if (movedList.length) parts.push(`${movedList.length} moved path${movedList.length === 1 ? '' : 's'} updated`);
+          if (loadedStateFile) parts.push('state file applied');
+          if (restoredEdits) parts.push(`${restoredEdits} edit${restoredEdits === 1 ? '' : 's'} restored`);
+          if (skippedDup) parts.push(`${skippedDup} already imported skipped`);
+          if (skippedDeletedList.length) parts.push(`${skippedDeletedList.length} deleted skipped`);
+          if (failedList.length) parts.push(`${failedList.length} could not be parsed`);
+          this.toast(parts.join(' · '));
+        }
       },
 
       async readDroppedItems(dataTransfer) {
@@ -7526,6 +7782,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const nameMatcher = Utils.compileWildcardMatcher(f.search);
 
         const out = this.state.activities.filter(a => {
+          if (f.excludedTypes && f.excludedTypes.has(a.type)) return false;
           if (!f.types.has('all') && !f.types.has(a.type)) return false;
           if (nameMatcher && !(nameMatcher(a.title) || nameMatcher(a.relativePath))) return false;
 
@@ -7676,9 +7933,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const wrap = document.getElementById('volume-chart-wrap');
         if (wrap.classList.contains('hidden')) return;
         const canvas = document.getElementById('volume-canvas');
+        const tip = document.getElementById('volume-chart-tooltip');
+        if (tip) tip.style.display = 'none';
         const acts = list || this.getFilteredActivities();
+        this.state.volumeChartActs = acts;
+        this.state.volumeChartHoverIdx = -1;
         document.getElementById('volume-chart-subtitle').textContent = acts.length ? `· ${acts.length} filtered activities` : '';
-        requestAnimationFrame(() => ChartEngine.drawVolumeChart(canvas, acts));
+        requestAnimationFrame(() => {
+          this.state.volumeChartMeta = ChartEngine.drawVolumeChart(canvas, acts, -1);
+        });
       },
 
       /* -------------------- VIEW 2: ACTIVITY DETAIL -------------------- */
@@ -8299,33 +8562,72 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
       },
 
-      getFilteredActivitiesFor(typeSet) {
-        if (!typeSet || typeSet.has('all')) return this.state.activities;
-        return this.state.activities.filter(a => typeSet.has(a.type));
+      matchesCategoryFilter(type, activeSet, excludedSet) {
+        if (excludedSet && excludedSet.has(type)) return false;
+        if (!activeSet || activeSet.has('all')) return true;
+        return activeSet.has(type);
       },
 
-      renderCategoryFilterChipsHtml(id, activeSet, countsMap, totalCount) {
+      getFilteredActivitiesFor(typeSet, excludedSet = null) {
+        return this.state.activities.filter(a => this.matchesCategoryFilter(a.type, typeSet, excludedSet));
+      },
+
+      renderCategoryFilterChipsHtml(id, activeSet, countsMap, totalCount, excludedSet = null) {
         const order = ['run', 'trailrun', 'hike', 'mountaineering', 'mountainbiking', 'cycling', 'skiing', 'other'];
+        const allActive = activeSet.has('all') && (!excludedSet || excludedSet.size === 0);
         const chips = [
-          `<button class="type-chip ${activeSet.has('all') ? 'active' : ''}" data-cftype="all">All (${totalCount})</button>`
+          `<button class="type-chip ${allActive ? 'active' : ''}" data-cftype="all" title="Show all categories">All (${totalCount})</button>`
         ];
         for (const k of order) {
           const cnt = countsMap[k] || 0;
-          if (cnt === 0 && !activeSet.has(k)) continue;
+          const isExc = !!(excludedSet && excludedSet.has(k));
+          if (cnt === 0 && !activeSet.has(k) && !isExc) continue;
           const meta = CATEGORY_META[k] || CATEGORY_META.other;
-          chips.push(`<button class="type-chip ${activeSet.has(k) ? 'active' : ''}" data-cftype="${k}"><span class="cat-dot" style="background:${meta.color}"></span>${meta.label} (${cnt})</button>`);
+          const cls = [activeSet.has(k) ? 'active' : '', isExc ? 'excluded' : ''].filter(Boolean).join(' ');
+          chips.push(`<button class="type-chip ${cls}" data-cftype="${k}" title="Left-click to filter · Right-click to exclude"><span class="cat-dot" style="background:${meta.color}"></span>${meta.label} (${cnt})</button>`);
         }
         return `<div class="type-chips" id="${id}" style="margin-bottom:12px;">${chips.join('')}</div>`;
       },
 
-      toggleCategoryFilterSet(set, typeKey) {
+      toggleCategoryFilterSet(set, typeKey, excludedSet = null) {
         if (typeKey === 'all') {
           set.clear(); set.add('all');
+          if (excludedSet) excludedSet.clear();
         } else {
+          if (excludedSet) excludedSet.delete(typeKey);
           set.delete('all');
           if (set.has(typeKey)) set.delete(typeKey); else set.add(typeKey);
           if (set.size === 0) set.add('all');
         }
+      },
+
+      toggleCategoryExcludeSet(set, excludedSet, typeKey) {
+        if (typeKey === 'all') {
+          set.clear(); set.add('all');
+          excludedSet.clear();
+          return;
+        }
+        if (excludedSet.has(typeKey)) {
+          excludedSet.delete(typeKey);
+        } else {
+          set.delete(typeKey);
+          excludedSet.add(typeKey);
+          if (set.size === 0) set.add('all');
+        }
+      },
+
+      syncStaticCategoryChipClasses(selector, dataAttr, activeSet, excludedSet) {
+        const allActive = activeSet.has('all') && (!excludedSet || excludedSet.size === 0);
+        document.querySelectorAll(selector).forEach(c => {
+          const k = c.dataset[dataAttr];
+          if (k === 'all') {
+            c.classList.toggle('active', allActive);
+            c.classList.remove('excluded');
+          } else {
+            c.classList.toggle('active', activeSet.has(k));
+            c.classList.toggle('excluded', !!(excludedSet && excludedSet.has(k)));
+          }
+        });
       },
 
       /* -------------------- VIEW 4: GEOGRAPHIC POINTS -------------------- */
@@ -8349,7 +8651,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.state.selectedPointId = this.state.points[0].id;
         }
 
-        const scopedActs = this.getFilteredActivitiesFor(this.state.pointsFilterTypes);
+        const scopedActs = this.getFilteredActivitiesFor(this.state.pointsFilterTypes, this.state.pointsExcludedTypes);
         const prevListScroll = listEl.scrollTop;
         listEl.innerHTML = this.state.points.map(p => {
           const visits = Analytics.matchPointAcrossLibrary(p, scopedActs).length;
@@ -8381,7 +8683,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         allMatches.forEach(m => { allByCat[m.activity.type] = (allByCat[m.activity.type] || 0) + 1; });
 
         const fSet = this.state.pointsFilterTypes;
-        const matches = fSet.has('all') ? allMatches : allMatches.filter(m => fSet.has(m.activity.type));
+        const exSet = this.state.pointsExcludedTypes;
+        const matches = allMatches.filter(m => this.matchesCategoryFilter(m.activity.type, fSet, exSet));
         const byCat = { run: 0, trailrun: 0, hike: 0, mountaineering: 0, mountainbiking: 0, cycling: 0, skiing: 0, other: 0 };
         matches.forEach(m => { byCat[m.activity.type] = (byCat[m.activity.type] || 0) + 1; });
         const totalPasses = matches.reduce((s, m) => s + m.passes, 0);
@@ -8404,7 +8707,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               </div>
             </div>
 
-            ${this.renderCategoryFilterChipsHtml('points-cat-chips', fSet, allByCat, allMatches.length)}
+            ${this.renderCategoryFilterChipsHtml('points-cat-chips', fSet, allByCat, allMatches.length, exSet)}
 
             <div class="mini-map-box" id="point-mini-map"></div>
 
@@ -8499,13 +8802,20 @@ svg.leaflet-image-layer.leaflet-interactive path {
           document.getElementById('points-full-title-bar')
         );
 
-        // Category filter chips handler
+        // Category filter chips handler (left-click include, right-click exclude)
         const catChips = document.getElementById('points-cat-chips');
         if (catChips) {
           catChips.onclick = (e) => {
             const btn = e.target.closest('.type-chip[data-cftype]');
             if (!btn) return;
-            this.toggleCategoryFilterSet(this.state.pointsFilterTypes, btn.dataset.cftype);
+            this.toggleCategoryFilterSet(this.state.pointsFilterTypes, btn.dataset.cftype, this.state.pointsExcludedTypes);
+            this.renderPointsView();
+          };
+          catChips.oncontextmenu = (e) => {
+            const btn = e.target.closest('.type-chip[data-cftype]');
+            if (!btn) return;
+            e.preventDefault();
+            this.toggleCategoryExcludeSet(this.state.pointsFilterTypes, this.state.pointsExcludedTypes, btn.dataset.cftype);
             this.renderPointsView();
           };
         }
@@ -8577,7 +8887,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           this.state.selectedSegmentId = this.state.segments[0].id;
         }
 
-        const scopedActs = this.getFilteredActivitiesFor(this.state.segmentsFilterTypes);
+        const scopedActs = this.getFilteredActivitiesFor(this.state.segmentsFilterTypes, this.state.segmentsExcludedTypes);
         const prevListScroll = listEl.scrollTop;
         listEl.innerHTML = this.state.segments.map(seg => {
           const effs = Analytics.matchSegmentAcrossLibrary(seg, scopedActs);
@@ -8610,7 +8920,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         allEfforts.forEach(e => { allByCat[e.activity.type] = (allByCat[e.activity.type] || 0) + 1; });
 
         const fSet = this.state.segmentsFilterTypes;
-        const efforts = fSet.has('all') ? allEfforts : allEfforts.filter(e => fSet.has(e.activity.type));
+        const exSet = this.state.segmentsExcludedTypes;
+        const efforts = allEfforts.filter(e => this.matchesCategoryFilter(e.activity.type, fSet, exSet));
         const pr = efforts[0] || null;
         const avgDur = efforts.length ? efforts.reduce((s, e) => s + e.duration, 0) / efforts.length : null;
         const bestVam = efforts.reduce((m, e) => (e.vam && e.vam > m ? e.vam : m), 0);
@@ -8637,7 +8948,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
               </div>
             </div>
 
-            ${this.renderCategoryFilterChipsHtml('segments-cat-chips', fSet, allByCat, allEfforts.length)}
+            ${this.renderCategoryFilterChipsHtml('segments-cat-chips', fSet, allByCat, allEfforts.length, exSet)}
 
             <div class="mini-map-box" id="segment-mini-map"></div>
 
@@ -8748,13 +9059,20 @@ svg.leaflet-image-layer.leaflet-interactive path {
           document.getElementById('segments-full-title-bar')
         );
 
-        // Category filter chips handler
+        // Category filter chips handler (left-click include, right-click exclude)
         const segCatChips = document.getElementById('segments-cat-chips');
         if (segCatChips) {
           segCatChips.onclick = (e) => {
             const btn = e.target.closest('.type-chip[data-cftype]');
             if (!btn) return;
-            this.toggleCategoryFilterSet(this.state.segmentsFilterTypes, btn.dataset.cftype);
+            this.toggleCategoryFilterSet(this.state.segmentsFilterTypes, btn.dataset.cftype, this.state.segmentsExcludedTypes);
+            this.renderSegmentsView();
+          };
+          segCatChips.oncontextmenu = (e) => {
+            const btn = e.target.closest('.type-chip[data-cftype]');
+            if (!btn) return;
+            e.preventDefault();
+            this.toggleCategoryExcludeSet(this.state.segmentsFilterTypes, this.state.segmentsExcludedTypes, btn.dataset.cftype);
             this.renderSegmentsView();
           };
         }
@@ -9149,7 +9467,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         for (const a of this.state.activities) {
           if (!a.startTime) continue;
-          if (!types.has('all') && !types.has(a.type)) continue;
+          if (!this.matchesCategoryFilter(a.type, types, this.state.yearsExcludedTypes)) continue;
           const d = new Date(a.startTime);
           const y = d.getFullYear();
           const entry = yearMap.get(y);
@@ -9998,8 +10316,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
             fileName: a.fileName,
             fileSize: a.fileSize ?? null,
             title: a.title,
-            type: a.type
+            type: a.type,
+            editedTitle: !!a._editedTitle,
+            editedType: !!a._editedType
           };
+          if (Number.isFinite(a._titleUpdatedAt)) rec.titleUpdatedAt = a._titleUpdatedAt;
+          if (Number.isFinite(a._typeUpdatedAt)) rec.typeUpdatedAt = a._typeUpdatedAt;
           if (a._repairedEle || a._origEleBackup) {
             rec.repairedEle = Array.from(a.track.ele, v => Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
           }
@@ -10033,29 +10355,63 @@ svg.leaflet-image-layer.leaflet-interactive path {
         };
       },
 
-      applySingleEditToActivity(act, edit) {
+      applySingleEditToActivity(act, edit, opts = {}) {
         if (!act || !edit) return false;
+        const preserveLocal = !!opts.preserveLocal;
+        const stateExportTs = Number.isFinite(opts.stateExportTs) ? opts.stateExportTs : 0;
         let changed = false;
+
         if (edit.title && edit.title !== act.title) {
-          act.title = edit.title;
-          act._editedTitle = true;
-          changed = true;
+          let skipTitle = false;
+          if (preserveLocal) {
+            // During silent folder sync, never let an older or unedited sidecar revert a local title edit
+            if (edit.editedTitle === false) {
+              skipTitle = true;
+            } else if (act._editedTitle) {
+              const localTs = Number.isFinite(act._titleUpdatedAt) ? act._titleUpdatedAt : Infinity;
+              const editTs = Number.isFinite(edit.titleUpdatedAt) ? edit.titleUpdatedAt : stateExportTs;
+              if (!editTs || editTs <= localTs) skipTitle = true;
+            }
+          }
+          if (!skipTitle) {
+            act.title = edit.title;
+            if (edit.editedTitle !== false) act._editedTitle = true;
+            if (Number.isFinite(edit.titleUpdatedAt)) act._titleUpdatedAt = edit.titleUpdatedAt;
+            else if (stateExportTs > 0) act._titleUpdatedAt = stateExportTs;
+            changed = true;
+          }
         }
-        if (edit.type && CATEGORY_META[edit.type] && edit.type !== act.type) {
-          act.type = edit.type;
-          act._editedType = true;
-          changed = true;
+        if (edit.type && Object.prototype.hasOwnProperty.call(CATEGORY_META, edit.type) && edit.type !== act.type) {
+          let skipType = false;
+          if (preserveLocal) {
+            if (edit.editedType === false) {
+              skipType = true;
+            } else if (act._editedType) {
+              const localTs = Number.isFinite(act._typeUpdatedAt) ? act._typeUpdatedAt : Infinity;
+              const editTs = Number.isFinite(edit.typeUpdatedAt) ? edit.typeUpdatedAt : stateExportTs;
+              if (!editTs || editTs <= localTs) skipType = true;
+            }
+          }
+          if (!skipType) {
+            act.type = edit.type;
+            if (edit.editedType !== false) act._editedType = true;
+            if (Number.isFinite(edit.typeUpdatedAt)) act._typeUpdatedAt = edit.typeUpdatedAt;
+            else if (stateExportTs > 0) act._typeUpdatedAt = stateExportTs;
+            changed = true;
+          }
         }
         if (Array.isArray(edit.repairedEle) && act.track && act.track.ele && edit.repairedEle.length === act.track.ele.length) {
-          if (!act._origEleBackup) act._origEleBackup = new Float32Array(act.track.ele);
-          const arr = new Float32Array(edit.repairedEle.length);
-          for (let i = 0; i < edit.repairedEle.length; i++) {
-            arr[i] = edit.repairedEle[i] == null ? NaN : edit.repairedEle[i];
+          if (!(preserveLocal && act._repairedEle)) {
+            if (!act._origEleBackup) act._origEleBackup = new Float32Array(act.track.ele);
+            const arr = new Float32Array(edit.repairedEle.length);
+            for (let i = 0; i < edit.repairedEle.length; i++) {
+              arr[i] = edit.repairedEle[i] == null ? NaN : edit.repairedEle[i];
+            }
+            act.track.ele = arr;
+            act._repairedEle = true;
+            Analytics.recomputeElevationMetrics(act);
+            changed = true;
           }
-          act.track.ele = arr;
-          act._repairedEle = true;
-          Analytics.recomputeElevationMetrics(act);
-          changed = true;
         }
         return changed;
       },
@@ -10063,6 +10419,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       async applyStateData(data, silent = false) {
         if (!data || typeof data !== 'object') throw new Error('Invalid state file');
         let ptsAdded = 0, segsAdded = 0, editsApplied = 0, removedCount = 0;
+        const stateExportTs = data.exportedAt ? Date.parse(data.exportedAt) : 0;
 
         // 1. Merge points (dedup by id or name+coords)
         if (Array.isArray(data.points)) {
@@ -10102,15 +10459,30 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
         }
 
-        // 3. Merge deletedFiles & remove any matching already-imported files (cross-browser path safe)
-        if (Array.isArray(data.deletedFiles) && data.deletedFiles.length) {
-          const seen = new Set(this.state.deletedFiles.map(d => `${d.relativePath || ''}|${d.fileName || ''}|${d.fileSize ?? ''}`));
-          for (const d of data.deletedFiles) {
+        // 3. Reconcile deletedFiles & remove any matching already-imported files (cross-browser path safe)
+        // Explicit state import replaces local deletedFiles so stale deletions from the previous browser state
+        // do not carry over into the imported backup; silent folder sync merges conservatively.
+        if (!silent) {
+          const incomingDeleted = Array.isArray(data.deletedFiles) ? data.deletedFiles : [];
+          const seen = new Set();
+          this.state.deletedFiles = [];
+          for (const d of incomingDeleted) {
+            if (!d || typeof d !== 'object') continue;
             const k = `${d.relativePath || ''}|${d.fileName || ''}|${d.fileSize ?? ''}`;
             if (!seen.has(k)) { seen.add(k); this.state.deletedFiles.push(d); }
           }
           try { await Storage.putMeta('deletedFiles', this.state.deletedFiles); } catch {}
+        } else if (Array.isArray(data.deletedFiles) && data.deletedFiles.length) {
+          const seen = new Set(this.state.deletedFiles.map(d => `${d.relativePath || ''}|${d.fileName || ''}|${d.fileSize ?? ''}`));
+          for (const d of data.deletedFiles) {
+            if (!d || typeof d !== 'object') continue;
+            const k = `${d.relativePath || ''}|${d.fileName || ''}|${d.fileSize ?? ''}`;
+            if (!seen.has(k)) { seen.add(k); this.state.deletedFiles.push(d); }
+          }
+          try { await Storage.putMeta('deletedFiles', this.state.deletedFiles); } catch {}
+        }
 
+        if (this.state.deletedFiles.length && this.state.activities.length) {
           const delPaths = new Set();
           const delSubPaths = new Set();
           const delNameSizes = new Set();
@@ -10181,10 +10553,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
               return !keptKeys.has(ck) && !keptPaths.has(a.relativePath) && !keptSubs.has(sub);
             });
             if (unmatched.length > 0 && unmatched.length < this.state.activities.length) {
-              if (confirm(`Found ${unmatched.length} activit${unmatched.length === 1 ? 'y' : 'ies'} in this browser that are not in the exported state file (e.g. previously deleted in the other browser). Remove them to match the exported library?`)) {
+              if (confirm(`Found ${unmatched.length} activit${unmatched.length === 1 ? 'y' : 'ies'} in this browser that are not in the imported state file. Remove them from the current library to match the state file? (They will not be marked as deleted, so re-syncing your folder can import them again.)`)) {
                 const uIds = unmatched.map(a => a.id);
                 const uSet = new Set(uIds);
-                await this.recordDeletedActivities(unmatched);
                 this.state.activities = this.state.activities.filter(a => !uSet.has(a.id));
                 await Storage.deleteMany('activities', uIds);
                 removedCount += uIds.length;
@@ -10194,6 +10565,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         }
 
         // 4. Store & apply activityEdits (titles, categories, repaired elevation profiles)
+        if (!silent) {
+          this.state.pendingEdits = {};
+        }
         if (data.activityEdits && typeof data.activityEdits === 'object') {
           for (const [k, edit] of Object.entries(data.activityEdits)) {
             if (!edit || typeof edit !== 'object') continue;
@@ -10215,7 +10589,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const modifiedActs = [];
           for (const act of this.state.activities) {
             const edit = this.lookupActivityEdit(act);
-            if (edit && this.applySingleEditToActivity(act, edit)) {
+            if (edit && this.applySingleEditToActivity(act, edit, { preserveLocal: silent, stateExportTs })) {
               modifiedActs.push(act);
               editsApplied++;
             }
@@ -10223,6 +10597,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (modifiedActs.length) {
             await Storage.putMany('activities', modifiedActs);
           }
+        } else if (!silent) {
+          try { await Storage.putMeta('pendingEdits', this.state.pendingEdits); } catch {}
         }
 
         // 5. Restore UI, map & reminder preferences
@@ -10848,12 +11224,15 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         document.getElementById('input-folder').onchange = (e) => {
           const entries = Array.from(e.target.files).map(f => ({ file: f, relativePath: f.webkitRelativePath || f.name }));
-          this.handleFileList(entries);
+          const src = this._pendingFolderSource || 'folder';
+          this._pendingFolderSource = null;
+          const firstRel = entries[0] && entries[0].relativePath ? entries[0].relativePath.split('/')[0] : '';
+          this.handleFileList(entries, { source: src, label: firstRel });
           e.target.value = '';
         };
         document.getElementById('input-files').onchange = (e) => {
           const entries = Array.from(e.target.files).map(f => ({ file: f, relativePath: f.name }));
-          this.handleFileList(entries);
+          this.handleFileList(entries, { source: 'files' });
           e.target.value = '';
         };
         document.getElementById('input-json-backup').onchange = async (e) => {
@@ -10885,26 +11264,25 @@ svg.leaflet-image-layer.leaflet-interactive path {
         document.body.addEventListener('drop', async (e) => {
           if (e.dataTransfer && (e.dataTransfer.items?.length || e.dataTransfer.files?.length)) {
             const entries = await this.readDroppedItems(e.dataTransfer);
-            if (entries.length) this.handleFileList(entries);
+            if (entries.length) this.handleFileList(entries, { source: 'drop' });
           }
         });
 
-        // Library filters
-        document.getElementById('filter-type-chips').onclick = (e) => {
+        // Library filters (left-click include, right-click exclude)
+        const libTypeChips = document.getElementById('filter-type-chips');
+        libTypeChips.onclick = (e) => {
           const chip = e.target.closest('.type-chip');
           if (!chip) return;
-          const t = chip.dataset.type;
-          const set = this.state.filters.types;
-          if (t === 'all') {
-            set.clear(); set.add('all');
-          } else {
-            set.delete('all');
-            if (set.has(t)) set.delete(t); else set.add(t);
-            if (set.size === 0) set.add('all');
-          }
-          document.querySelectorAll('#filter-type-chips .type-chip').forEach(c => {
-            c.classList.toggle('active', set.has(c.dataset.type));
-          });
+          this.toggleCategoryFilterSet(this.state.filters.types, chip.dataset.type, this.state.filters.excludedTypes);
+          this.syncStaticCategoryChipClasses('#filter-type-chips .type-chip', 'type', this.state.filters.types, this.state.filters.excludedTypes);
+          this.renderLibrary();
+        };
+        libTypeChips.oncontextmenu = (e) => {
+          const chip = e.target.closest('.type-chip');
+          if (!chip) return;
+          e.preventDefault();
+          this.toggleCategoryExcludeSet(this.state.filters.types, this.state.filters.excludedTypes, chip.dataset.type);
+          this.syncStaticCategoryChipClasses('#filter-type-chips .type-chip', 'type', this.state.filters.types, this.state.filters.excludedTypes);
           this.renderLibrary();
         };
 
@@ -10940,7 +11318,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         };
         document.getElementById('btn-reset-filters').onclick = () => {
           this.state.filters.types = new Set(['all']);
-          document.querySelectorAll('#filter-type-chips .type-chip').forEach(c => c.classList.toggle('active', c.dataset.type === 'all'));
+          this.state.filters.excludedTypes = new Set();
+          this.syncStaticCategoryChipClasses('#filter-type-chips .type-chip', 'type', this.state.filters.types, this.state.filters.excludedTypes);
           ['filter-search', 'f-dist-min', 'f-dist-max', 'f-pace-min', 'f-pace-max', 'f-speed-min', 'f-speed-max',
             'f-sdate-min', 'f-sdate-max', 'f-stime-min', 'f-stime-max', 'f-edate-min', 'f-edate-max', 'f-etime-min', 'f-etime-max'
           ].forEach(id => { document.getElementById(id).value = ''; });
@@ -10953,6 +11332,64 @@ svg.leaflet-image-layer.leaflet-interactive path {
           e.target.textContent = wrap.classList.contains('hidden') ? 'Show Chart' : 'Hide Chart';
           if (!wrap.classList.contains('hidden')) this.renderVolumeChart();
         };
+
+        // Interactive hover tooltip on Monthly Distance Breakdown chart
+        const volCanvas = document.getElementById('volume-canvas');
+        const volTip = document.getElementById('volume-chart-tooltip');
+        volCanvas.addEventListener('mousemove', (e) => {
+          const meta = this.state.volumeChartMeta;
+          const acts = this.state.volumeChartActs;
+          if (!meta || !acts || !meta.months.length) return;
+          const rect = volCanvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          if (x < meta.padL || x > meta.padL + meta.plotW || y < meta.padT || y > meta.padT + meta.plotH + meta.padB) {
+            if (volTip) volTip.style.display = 'none';
+            if (this.state.volumeChartHoverIdx !== -1) {
+              this.state.volumeChartHoverIdx = -1;
+              ChartEngine.drawVolumeChart(volCanvas, acts, -1);
+            }
+            return;
+          }
+          const idx = Math.max(0, Math.min(meta.months.length - 1, Math.floor((x - meta.padL) / meta.slotW)));
+          if (this.state.volumeChartHoverIdx !== idx) {
+            this.state.volumeChartHoverIdx = idx;
+            ChartEngine.drawVolumeChart(volCanvas, acts, idx);
+          }
+          const m = meta.months[idx];
+          const [yrStr, moStr] = m.ym.split('-');
+          const dt = new Date(parseInt(yrStr, 10), parseInt(moStr, 10) - 1, 1);
+          const monthLabel = Number.isFinite(dt.getTime())
+            ? dt.toLocaleString('en-US', { month: 'short', year: 'numeric' })
+            : m.ym;
+          const lines = [
+            `<strong>${Utils.escapeHtml(monthLabel)}</strong>`,
+            `Total: <strong>${m.total.toFixed(1)} km</strong> · ${m.count} activit${m.count === 1 ? 'y' : 'ies'} · +${Math.round(m.elevGain).toLocaleString()} m`
+          ];
+          for (const c of meta.cats) {
+            if (!m[c]) continue;
+            const cm = CATEGORY_META[c] || CATEGORY_META.other;
+            const cnt = m.counts[c] || 0;
+            lines.push(`<span style="color:${cm.color};">●</span> ${Utils.escapeHtml(cm.label)}: ${m[c].toFixed(1)} km (${cnt})`);
+          }
+          volTip.innerHTML = lines.join('<br/>');
+          volTip.style.display = 'block';
+          const tipW = volTip.offsetWidth || 180;
+          const tipH = volTip.offsetHeight || 60;
+          let tx = x + 14;
+          if (tx + tipW > rect.width - 8) tx = Math.max(8, x - tipW - 14);
+          let ty = Math.min(rect.height - tipH - 6, Math.max(6, y - 18));
+          volTip.style.left = tx + 'px';
+          volTip.style.top = ty + 'px';
+        });
+        volCanvas.addEventListener('mouseleave', () => {
+          if (volTip) volTip.style.display = 'none';
+          if (this.state.volumeChartHoverIdx !== -1) {
+            this.state.volumeChartHoverIdx = -1;
+            const acts = this.state.volumeChartActs;
+            if (acts && acts.length) ChartEngine.drawVolumeChart(volCanvas, acts, -1);
+          }
+        });
 
         document.getElementById('btn-view-filtered-map').onclick = () => this.switchView('map');
 
@@ -11013,6 +11450,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (!act) return;
           act.type = e.target.value;
           act._editedType = true;
+          act._typeUpdatedAt = Date.now();
           await Storage.put('activities', act);
           this.renderActivityMap(act);
           this.toast('Activity category updated');
@@ -11024,6 +11462,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           if (!act || !e.target.value.trim()) return;
           act.title = e.target.value.trim();
           act._editedTitle = true;
+          act._titleUpdatedAt = Date.now();
           await Storage.put('activities', act);
           this.toast('Title saved');
         };
@@ -11580,22 +12019,21 @@ svg.leaflet-image-layer.leaflet-interactive path {
           }
         });
 
-        // Year-by-Year Comparison view controls
-        document.getElementById('years-type-chips').onclick = (e) => {
+        // Year-by-Year Comparison view controls (left-click include, right-click exclude)
+        const yearsTypeChips = document.getElementById('years-type-chips');
+        yearsTypeChips.onclick = (e) => {
           const chip = e.target.closest('.type-chip[data-ytype]');
           if (!chip) return;
-          const t = chip.dataset.ytype;
-          const set = this.state.yearsTypes;
-          if (t === 'all') {
-            set.clear(); set.add('all');
-          } else {
-            set.delete('all');
-            if (set.has(t)) set.delete(t); else set.add(t);
-            if (set.size === 0) set.add('all');
-          }
-          document.querySelectorAll('#years-type-chips .type-chip').forEach(c => {
-            c.classList.toggle('active', set.has(c.dataset.ytype));
-          });
+          this.toggleCategoryFilterSet(this.state.yearsTypes, chip.dataset.ytype, this.state.yearsExcludedTypes);
+          this.syncStaticCategoryChipClasses('#years-type-chips .type-chip', 'ytype', this.state.yearsTypes, this.state.yearsExcludedTypes);
+          this.renderYearsView();
+        };
+        yearsTypeChips.oncontextmenu = (e) => {
+          const chip = e.target.closest('.type-chip[data-ytype]');
+          if (!chip) return;
+          e.preventDefault();
+          this.toggleCategoryExcludeSet(this.state.yearsTypes, this.state.yearsExcludedTypes, chip.dataset.ytype);
+          this.syncStaticCategoryChipClasses('#years-type-chips .type-chip', 'ytype', this.state.yearsTypes, this.state.yearsExcludedTypes);
           this.renderYearsView();
         };
 
